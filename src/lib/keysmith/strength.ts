@@ -1,0 +1,156 @@
+/**
+ * Turns an entropy figure into a rating and into crack-time estimates.
+ *
+ * The times assume the attacker knows exactly how the secret was made (which generator, which
+ * settings, which word list) and only has to guess the random choices. That is the right
+ * assumption for a generated secret: its strength should not depend on the method staying hidden.
+ */
+
+export type RatingId = "very-weak" | "weak" | "fair" | "strong" | "excellent";
+
+export interface Rating {
+  id: RatingId;
+  label: string;
+  /** 1 to 5, for the meter. */
+  level: number;
+  advice: string;
+}
+
+const RATINGS: { below: number; rating: Rating }[] = [
+  {
+    below: 30,
+    rating: { id: "very-weak", label: "Very weak", level: 1, advice: "Guessable almost at once. Only acceptable where a lock-out stops repeated guessing, such as a card PIN." },
+  },
+  {
+    below: 50,
+    rating: { id: "weak", label: "Weak", level: 2, advice: "Holds against guessing through a login form, but falls quickly once a password database leaks." },
+  },
+  {
+    below: 70,
+    rating: { id: "fair", label: "Fair", level: 3, advice: "Fine for everyday accounts on sites that store passwords properly. Not enough for anything you would hate to lose." },
+  },
+  {
+    below: 100,
+    rating: { id: "strong", label: "Strong", level: 4, advice: "A good choice for important accounts, even if the site's password database leaks." },
+  },
+  {
+    below: Infinity,
+    rating: { id: "excellent", label: "Excellent", level: 5, advice: "Far beyond the reach of guessing. Suitable for a password manager's master password or an encryption key." },
+  },
+];
+
+export function rateBits(bits: number): Rating {
+  const safe = Number.isFinite(bits) ? bits : 0;
+  return (RATINGS.find((r) => safe < r.below) ?? RATINGS[RATINGS.length - 1]).rating;
+}
+
+export interface AttackScenario {
+  id: "online" | "offline-slow" | "offline-fast";
+  label: string;
+  guessesPerSecond: number;
+  /** The rate in words, e.g. "100 guesses an hour". */
+  rate: string;
+  assumption: string;
+}
+
+/** The attacker models shown next to every estimate. */
+export const SCENARIOS: AttackScenario[] = [
+  {
+    id: "online",
+    label: "Online, throttled",
+    guessesPerSecond: 100 / 3600,
+    rate: "100 guesses an hour",
+    assumption: "Guessing through a website's login form that rate-limits or locks out after failed attempts.",
+  },
+  {
+    id: "offline-slow",
+    label: "Offline, slow hash",
+    guessesPerSecond: 1e4,
+    rate: "10,000 guesses a second",
+    assumption: "A stolen password database protected with a deliberately slow hash such as bcrypt, scrypt or Argon2, attacked with a rack of GPUs.",
+  },
+  {
+    id: "offline-fast",
+    label: "Offline, fast hash",
+    guessesPerSecond: 1e11,
+    rate: "100 billion guesses a second",
+    assumption: "A stolen database that used a fast, unsalted hash such as MD5, SHA-1 or NTLM, attacked with a rack of GPUs.",
+  },
+];
+
+const SECONDS_PER_YEAR = 31_557_600; // 365.25 days
+const LOG10_2 = Math.log10(2);
+
+/**
+ * log10 of the average number of seconds to find the secret: half the possibilities, divided by
+ * the guessing rate. Kept as a logarithm because long passwords overflow ordinary numbers.
+ */
+export function log10SecondsToCrack(bits: number, guessesPerSecond: number): number {
+  return (Math.max(bits, 0) - 1) * LOG10_2 - Math.log10(guessesPerSecond);
+}
+
+const YEAR_NAMES: [number, string][] = [
+  [3, "thousand"],
+  [6, "million"],
+  [9, "billion"],
+  [12, "trillion"],
+  [15, "quadrillion"],
+  [18, "quintillion"],
+  [21, "sextillion"],
+  [24, "septillion"],
+  [27, "octillion"],
+  [30, "nonillion"],
+  [33, "decillion"],
+];
+
+function plural(value: number, unit: string): string {
+  const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+  return `${rounded.toLocaleString("en-US")} ${unit}${rounded === 1 ? "" : "s"}`;
+}
+
+/** A duration given as log10(seconds), in words. */
+export function formatDuration(log10Seconds: number): string {
+  if (log10Seconds < 0) return "Less than a second";
+  if (log10Seconds < 12) {
+    const seconds = 10 ** log10Seconds;
+    if (seconds < 60) return plural(seconds, "second");
+    if (seconds < 3600) return plural(seconds / 60, "minute");
+    if (seconds < 86_400) return plural(seconds / 3600, "hour");
+    if (seconds < 86_400 * 30.4375) return plural(seconds / 86_400, "day");
+    if (seconds < SECONDS_PER_YEAR) return plural(seconds / (86_400 * 30.4375), "month");
+    if (seconds < SECONDS_PER_YEAR * 1000) return plural(seconds / SECONDS_PER_YEAR, "year");
+  }
+  // The tiny nudge keeps exact powers of ten (a billion years, say) from landing just below the line.
+  const log10Years = log10Seconds - Math.log10(SECONDS_PER_YEAR) + 1e-9;
+  for (let i = 0; i < YEAR_NAMES.length; i += 1) {
+    const [power, name] = YEAR_NAMES[i];
+    const value = 10 ** (log10Years - power);
+    // 999.6 million would round up to "1,000 million": leave it for the next name instead.
+    if (value >= 1 && Math.round(value) < 1000) {
+      const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
+      return `${rounded.toLocaleString("en-US")} ${name} years`;
+    }
+  }
+  return `10^${Math.floor(log10Years)} years`;
+}
+
+export interface CrackEstimate {
+  scenario: AttackScenario;
+  log10Seconds: number;
+  text: string;
+}
+
+export function crackEstimates(bits: number): CrackEstimate[] {
+  return SCENARIOS.map((scenario) => {
+    const log10Seconds = log10SecondsToCrack(bits, scenario.guessesPerSecond);
+    return { scenario, log10Seconds, text: formatDuration(log10Seconds) };
+  });
+}
+
+/** For comparison in the UI: the universe is about 13.8 billion years old. */
+export const LOG10_AGE_OF_UNIVERSE_SECONDS = Math.log10(13.8e9 * SECONDS_PER_YEAR);
+
+export function formatBits(bits: number): string {
+  if (!Number.isFinite(bits) || bits <= 0) return "0";
+  return bits >= 100 ? Math.round(bits).toLocaleString("en-US") : bits.toFixed(1);
+}
