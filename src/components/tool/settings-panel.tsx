@@ -142,7 +142,7 @@ function SelectRow<T extends string>({
 }) {
   const id = useId();
   return (
-    <div className="flex items-center justify-between gap-4 py-2">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 py-2">
       <Label htmlFor={id} className="text-sm font-medium">
         {label}
       </Label>
