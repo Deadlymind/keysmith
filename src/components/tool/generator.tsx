@@ -44,7 +44,7 @@ function clearLabel(seconds: number): string {
 
 function isTyping(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;
-  return target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='listbox'], [role='menu'], [role='dialog']") !== null;
+  return target.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='listbox'], [role='combobox'], [role='menu'], [role='dialog']") !== null;
 }
 
 export function Generator({ active }: { active: boolean }) {

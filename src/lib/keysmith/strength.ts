@@ -113,11 +113,12 @@ export function formatDuration(log10Seconds: number): string {
   if (log10Seconds < 0) return "Less than a second";
   if (log10Seconds < 12) {
     const seconds = 10 ** log10Seconds;
-    if (seconds < 60) return plural(seconds, "second");
-    if (seconds < 3600) return plural(seconds / 60, "minute");
-    if (seconds < 86_400) return plural(seconds / 3600, "hour");
+    // Compared after rounding, so 59.7 seconds reads "1 minute", not "60 seconds".
+    if (Math.round(seconds) < 60) return plural(seconds, "second");
+    if (Math.round(seconds / 60) < 60) return plural(seconds / 60, "minute");
+    if (Math.round(seconds / 3600) < 24) return plural(seconds / 3600, "hour");
     if (seconds < 86_400 * 30.4375) return plural(seconds / 86_400, "day");
-    if (seconds < SECONDS_PER_YEAR) return plural(seconds / (86_400 * 30.4375), "month");
+    if (Math.round(seconds / (86_400 * 30.4375)) < 12) return plural(seconds / (86_400 * 30.4375), "month");
     if (seconds < SECONDS_PER_YEAR * 1000) return plural(seconds / SECONDS_PER_YEAR, "year");
   }
   // The tiny nudge keeps exact powers of ten (a billion years, say) from landing just below the line.

@@ -64,7 +64,16 @@ function LengthControl({
               const n = Number(e.target.value);
               if (e.target.value.trim() !== "" && Number.isInteger(n) && n >= min && n <= max) onChange(n);
             }}
-            onBlur={() => setDraft(null)}
+            onBlur={() => {
+              // A number outside the range was not applied while typing ("40" for a PIN of at most 12 left it
+              // at 4): on leaving the field, use the nearest allowed value instead of the last valid prefix.
+              const n = Math.round(Number(draft));
+              if (draft !== null && draft.trim() !== "" && Number.isFinite(n)) {
+                const clamped = Math.min(max, Math.max(min, n));
+                if (clamped !== value) onChange(clamped);
+              }
+              setDraft(null);
+            }}
             className="h-8 w-20 text-right font-mono tabular"
             aria-describedby={`${id}-range`}
           />

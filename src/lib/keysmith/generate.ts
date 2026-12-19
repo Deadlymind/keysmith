@@ -118,11 +118,11 @@ export interface CharSet {
   chars: string[];
 }
 
-/** The distinct symbols in a user-typed set. Letters, digits, spaces and control characters are dropped. */
+/** The distinct symbols in a user-typed set. Letters and digits of any script, combining marks, spaces and control characters are dropped. */
 export function parseSymbolSet(input: string): string[] {
   const seen = new Set<string>();
   for (const ch of Array.from(input)) {
-    if (/[A-Za-z0-9]/.test(ch) || /[\s\p{C}]/u.test(ch)) continue;
+    if (/[\p{L}\p{N}\p{M}\s\p{C}]/u.test(ch)) continue;
     seen.add(ch);
   }
   return [...seen];

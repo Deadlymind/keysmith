@@ -36,9 +36,19 @@ export function BulkPanel({
   const [list, setList] = useState<string[]>([]);
   const { min, max } = LIMITS.bulk;
 
+  /** What the field shows, brought into range; `count` when nothing usable is typed. */
+  const typedCount = () => {
+    const n = Math.round(Number(draft));
+    return draft !== null && draft.trim() !== "" && Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : count;
+  };
+
   const generate = () => {
     if (!plan.ok) return;
-    setList(generateMany(plan, count, cryptoRng));
+    // Use the number on screen: typing 600 used to make 60 while the field still said 600.
+    const n = typedCount();
+    if (n !== count) onCountChange(n);
+    setDraft(null);
+    setList(generateMany(plan, n, cryptoRng));
   };
 
   return (
@@ -66,7 +76,11 @@ export function BulkPanel({
               const n = Number(e.target.value);
               if (e.target.value.trim() !== "" && Number.isInteger(n) && n >= min && n <= max) onCountChange(n);
             }}
-            onBlur={() => setDraft(null)}
+            onBlur={() => {
+              const n = typedCount();
+              if (n !== count) onCountChange(n);
+              setDraft(null);
+            }}
             onKeyDown={(e) => {
               if (e.key === "Enter") generate();
             }}
