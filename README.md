@@ -1,5 +1,7 @@
 # Keysmith
 
+**Live site: [keysmith.deadlymind.com](https://keysmith.deadlymind.com)**
+
 A free password and passphrase generator that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: every secret is generated on the user's device with `crypto.getRandomValues`, and nothing a user generates or types is sent anywhere.
 
 ## Features
