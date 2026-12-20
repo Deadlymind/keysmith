@@ -364,7 +364,8 @@ function dateMatches(chars: string[], referenceYear: number): Segment[] {
   }
 
   // Dates with separators, such as 14/02/1990 or 1990-02-14.
-  const text = chars.join("");
+  // One placeholder per astral character (an emoji) keeps regex indexes equal to `chars` indexes.
+  const text = chars.map((c) => (c.length === 1 ? c : "\uFFFD")).join("");
   if (text.length === chars.length) {
     const pattern = /(\d{1,4})([\/.\-_ ])(\d{1,2})\2(\d{1,4})/g;
     for (let from = 0; from < text.length; from += 1) {
@@ -372,23 +373,28 @@ function dateMatches(chars: string[], referenceYear: number): Segment[] {
       const m = pattern.exec(text);
       if (!m) break;
       from = m.index;
-      const [whole, a, , b, c] = m;
+      const [full, a, , b, cFull] = m;
       const first = Number(a);
       const mid = Number(b);
-      const last = Number(c);
-      let year: number | null = null;
-      if (a.length === 4 && validYear(first) && c.length <= 2 && validDayMonth(mid, last)) year = first;
-      else if (c.length === 4 && validYear(last) && a.length <= 2 && validDayMonth(first, mid)) year = last;
-      else if (a.length <= 2 && c.length === 2 && validDayMonth(first, mid)) year = fullYear(last, referenceYear);
-      if (year === null) continue;
-      found.push({
-        start: m.index,
-        end: m.index + whole.length,
-        text: whole,
-        kind: "date",
-        bits: log2(365 * yearSpace(year, referenceYear) * 4),
-        note: "a date",
-      });
+      // The last number is matched greedily ("14/02/901" gives 901): also try its first two digits.
+      for (const c of cFull.length > 2 ? [cFull, cFull.slice(0, 2)] : [cFull]) {
+        const whole = full.slice(0, full.length - (cFull.length - c.length));
+        const last = Number(c);
+        let year: number | null = null;
+        if (a.length === 4 && validYear(first) && c.length <= 2 && validDayMonth(mid, last)) year = first;
+        else if (c.length === 4 && validYear(last) && a.length <= 2 && validDayMonth(first, mid)) year = last;
+        else if (a.length <= 2 && c.length === 2 && validDayMonth(first, mid)) year = fullYear(last, referenceYear);
+        if (year === null) continue;
+        found.push({
+          start: m.index,
+          end: m.index + whole.length,
+          text: whole,
+          kind: "date",
+          bits: log2(365 * yearSpace(year, referenceYear) * 4),
+          note: "a date",
+        });
+        break;
+      }
     }
   }
   return found;
@@ -490,7 +496,14 @@ function findMatches(chars: string[], referenceYear: number, allowRepeats: boole
   if (allowRepeats) {
     matches.push(
       ...repeatMatches(chars, (block) =>
-        block.length === 1 ? log2(CLASS_SIZE[classOf(block[0])]) : decompose(block, findMatches(block, referenceYear, false)).bits,
+        // The repeated unit is costed with and without repeats inside it, whichever is cheaper:
+        // "aaaaaaaaaaaaaaaaaaaaab" typed twice is not 44 random characters.
+        block.length === 1
+          ? log2(CLASS_SIZE[classOf(block[0])])
+          : Math.min(
+              decompose(block, findMatches(block, referenceYear, false)).bits,
+              decompose(block, findMatches(block, referenceYear, true)).bits,
+            ),
       ),
     );
   }

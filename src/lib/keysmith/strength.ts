@@ -40,7 +40,8 @@ const RATINGS: { below: number; rating: Rating }[] = [
 ];
 
 export function rateBits(bits: number): Rating {
-  const safe = Number.isFinite(bits) ? bits : 0;
+  // Rate the figure that is displayed: 69.97 is shown as "70.0".
+  const safe = Number.isFinite(bits) ? Math.round(bits * 10) / 10 : 0;
   return (RATINGS.find((r) => safe < r.below) ?? RATINGS[RATINGS.length - 1]).rating;
 }
 
@@ -119,7 +120,8 @@ export function formatDuration(log10Seconds: number): string {
     if (Math.round(seconds / 3600) < 24) return plural(seconds / 3600, "hour");
     if (seconds < 86_400 * 30.4375) return plural(seconds / 86_400, "day");
     if (Math.round(seconds / (86_400 * 30.4375)) < 12) return plural(seconds / (86_400 * 30.4375), "month");
-    if (seconds < SECONDS_PER_YEAR * 1000) return plural(seconds / SECONDS_PER_YEAR, "year");
+    // 999.6 years would print as "1,000 years": leave it for "1 thousand years" below.
+    if (Math.round(seconds / SECONDS_PER_YEAR) < 1000) return plural(seconds / SECONDS_PER_YEAR, "year");
   }
   // The tiny nudge keeps exact powers of ten (a billion years, say) from landing just below the line.
   const log10Years = log10Seconds - Math.log10(SECONDS_PER_YEAR) + 1e-9;
@@ -127,7 +129,8 @@ export function formatDuration(log10Seconds: number): string {
     const [power, name] = YEAR_NAMES[i];
     const value = 10 ** (log10Years - power);
     // 999.6 million would round up to "1,000 million": leave it for the next name instead.
-    if (value >= 1 && Math.round(value) < 1000) {
+    // From 0.9995: the value the previous name left behind (999.6 million) is "1 billion" here, not "10^9".
+    if (value >= 0.9995 && Math.round(value) < 1000) {
       const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
       return `${rounded.toLocaleString("en-US")} ${name} years`;
     }

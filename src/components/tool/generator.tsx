@@ -49,7 +49,7 @@ function isTyping(target: EventTarget | null): boolean {
 
 export function Generator({ active }: { active: boolean }) {
   const [settings, setSettings] = useState<Settings>(loadSettings);
-  const [shown, setShown] = useState<Shown>(() => produce(settings, 0, 0));
+  const [shown, setShown] = useState<Shown>(() => produce(settings, 0, Date.now()));
   const [history, setHistory] = useState<HistoryItem[]>([]);
   const [justCopied, setJustCopied] = useState(false);
   const serial = useRef(0);
