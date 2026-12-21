@@ -150,15 +150,15 @@ export function clearSettings(): void {
 }
 
 /** The plan for whichever mode is selected. */
-export function planFor(settings: Settings): Plan {
+export function planFor(settings: Settings, lang?: string): Plan {
   switch (settings.mode) {
     case "passphrase":
-      return planPassphrase(settings.passphrase);
+      return planPassphrase(settings.passphrase, undefined, lang);
     case "pin":
       return planPin(settings.pin);
     case "pronounceable":
       return planPronounceable(settings.pronounceable);
     default:
-      return planPassword(settings.password);
+      return planPassword(settings.password, lang);
   }
 }

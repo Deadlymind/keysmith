@@ -24,7 +24,8 @@ import { HeroGenerator } from "@/components/landing/hero-generator";
 import { Button } from "@/components/ui/button";
 import { faqs } from "@/lib/faq";
 import { ALL_SYMBOLS, planPassphrase, planPassword, planPin, type Plan } from "@/lib/keysmith/generate";
-import { crackEstimates, formatBits, rateBits } from "@/lib/keysmith/strength";
+import { ExampleBits, ExampleDuration } from "@/components/landing/example-values";
+import { crackEstimates, rateBits } from "@/lib/keysmith/strength";
 import { siteConfig } from "@/lib/site";
 
 const features = [
@@ -78,7 +79,7 @@ const examples: { name: string; plan: Plan }[] = [
 const rows = examples.flatMap(({ name, plan }) => {
   if (!plan.ok) return [];
   const [, slow, fast] = crackEstimates(plan.bits);
-  return [{ name, bits: formatBits(plan.bits), rating: rateBits(plan.bits), slow: slow.text, fast: fast.text }];
+  return [{ name, bits: plan.bits, rating: rateBits(plan.bits), slow: slow.log10Seconds, fast: fast.log10Seconds }];
 });
 
 const RATING_TONE: Record<string, string> = {
@@ -165,13 +166,13 @@ export default function HomePage() {
               assume the attacker has a stolen password database and knows how the password was made.
             </p>
           </div>
-          <div className="overflow-x-auto rounded-2xl border bg-card shadow-sm">
-            <table className="w-full min-w-[34rem] text-left text-sm">
+          <div className="min-w-0 overflow-x-auto rounded-2xl border bg-card shadow-sm">
+            <table className="w-full min-w-[34rem] text-start text-sm">
               <caption className="sr-only">Entropy and average time to crack for typical generated secrets</caption>
               <thead className="border-b bg-muted/50 text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="px-4 py-2.5 font-medium">Generated secret</th>
-                  <th scope="col" className="px-3 py-2.5 text-right font-medium">Bits</th>
+                  <th scope="col" className="px-3 py-2.5 text-end font-medium">Bits</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">Rating</th>
                   <th scope="col" className="px-3 py-2.5 font-medium">Offline, slow hash</th>
                   <th scope="col" className="px-4 py-2.5 font-medium">Offline, fast hash</th>
@@ -181,12 +182,12 @@ export default function HomePage() {
                 {rows.map((row) => (
                   <tr key={row.name}>
                     <th scope="row" className="px-4 py-2.5 font-medium">{row.name}</th>
-                    <td className="px-3 py-2.5 text-right font-mono tabular">{row.bits}</td>
+                    <td className="px-3 py-2.5 text-end font-mono tabular"><ExampleBits bits={row.bits} /></td>
                     <td className="px-3 py-2.5">
                       <span className={`rounded-full px-2 py-0.5 text-xs font-medium whitespace-nowrap ${RATING_TONE[row.rating.id]}`}>{row.rating.label}</span>
                     </td>
-                    <td className="px-3 py-2.5 text-muted-foreground">{row.slow}</td>
-                    <td className="px-4 py-2.5 text-muted-foreground">{row.fast}</td>
+                    <td className="px-3 py-2.5 text-muted-foreground"><ExampleDuration secondsLog={row.slow} /></td>
+                    <td className="px-4 py-2.5 text-muted-foreground"><ExampleDuration secondsLog={row.fast} /></td>
                   </tr>
                 ))}
               </tbody>

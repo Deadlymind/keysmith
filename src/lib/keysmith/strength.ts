@@ -6,6 +6,8 @@
  * assumption for a generated secret: its strength should not depend on the method staying hidden.
  */
 
+import { locale, t } from "../../i18n";
+
 export type RatingId = "very-weak" | "weak" | "fair" | "strong" | "excellent";
 
 export interface Rating {
@@ -104,24 +106,24 @@ const YEAR_NAMES: [number, string][] = [
   [33, "decillion"],
 ];
 
-function plural(value: number, unit: string): string {
+function durationUnit(value: number, unit: string, lang: string): string {
   const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
-  return `${rounded.toLocaleString("en-US")} ${unit}${rounded === 1 ? "" : "s"}`;
+  return rounded.toLocaleString(lang, { style: "unit", unit, unitDisplay: "long" });
 }
 
 /** A duration given as log10(seconds), in words. */
-export function formatDuration(log10Seconds: number): string {
-  if (log10Seconds < 0) return "Less than a second";
+export function formatDuration(log10Seconds: number, lang = locale()): string {
+  if (log10Seconds < 0) return t("Less than a second");
   if (log10Seconds < 12) {
     const seconds = 10 ** log10Seconds;
     // Compared after rounding, so 59.7 seconds reads "1 minute", not "60 seconds".
-    if (Math.round(seconds) < 60) return plural(seconds, "second");
-    if (Math.round(seconds / 60) < 60) return plural(seconds / 60, "minute");
-    if (Math.round(seconds / 3600) < 24) return plural(seconds / 3600, "hour");
-    if (seconds < 86_400 * 30.4375) return plural(seconds / 86_400, "day");
-    if (Math.round(seconds / (86_400 * 30.4375)) < 12) return plural(seconds / (86_400 * 30.4375), "month");
+    if (Math.round(seconds) < 60) return durationUnit(seconds, "second", lang);
+    if (Math.round(seconds / 60) < 60) return durationUnit(seconds / 60, "minute", lang);
+    if (Math.round(seconds / 3600) < 24) return durationUnit(seconds / 3600, "hour", lang);
+    if (seconds < 86_400 * 30.4375) return durationUnit(seconds / 86_400, "day", lang);
+    if (Math.round(seconds / (86_400 * 30.4375)) < 12) return durationUnit(seconds / (86_400 * 30.4375), "month", lang);
     // 999.6 years would print as "1,000 years": leave it for "1 thousand years" below.
-    if (Math.round(seconds / SECONDS_PER_YEAR) < 1000) return plural(seconds / SECONDS_PER_YEAR, "year");
+    if (Math.round(seconds / SECONDS_PER_YEAR) < 1000) return durationUnit(seconds / SECONDS_PER_YEAR, "year", lang);
   }
   // The tiny nudge keeps exact powers of ten (a billion years, say) from landing just below the line.
   const log10Years = log10Seconds - Math.log10(SECONDS_PER_YEAR) + 1e-9;
@@ -132,10 +134,23 @@ export function formatDuration(log10Seconds: number): string {
     // From 0.9995: the value the previous name left behind (999.6 million) is "1 billion" here, not "10^9".
     if (value >= 0.9995 && Math.round(value) < 1000) {
       const rounded = value < 10 ? Math.round(value * 10) / 10 : Math.round(value);
-      return `${rounded.toLocaleString("en-US")} ${name} years`;
+      if (lang === "en") return `${rounded.toLocaleString("en-US")} ${name} years`;
+      // Use the locale's own scales (e.g. 万, लाख). Beyond them use explicit powers
+      // of ten to avoid ambiguous large-number names and very long strings.
+      if (power === 3) return durationUnit(rounded * 1000, "year", lang);
+      if (power <= 12) {
+        const amount = (rounded * 10 ** power).toLocaleString(lang, {
+          notation: "compact", compactDisplay: "long", maximumSignificantDigits: 3,
+        });
+        // Compact scales take their own grammar, e.g. "millions d’années".
+        const omitOne = rounded === 1 && ((lang === "es" && power === 9) || (lang === "it" && power === 12));
+        return t("{magnitude} years", { magnitude: omitOne ? amount.replace(/^1\s+/, "") : amount });
+      }
+      return t("{value} years", { value: `\u2066${rounded.toLocaleString(lang)} × 10^${power}\u2069` });
     }
   }
-  return `10^${Math.floor(log10Years)} years`;
+  const value = `10^${Math.floor(log10Years)}`;
+  return t("{value} years", { value: lang === "en" ? value : `\u2066${value}\u2069` });
 }
 
 export interface CrackEstimate {
@@ -144,17 +159,18 @@ export interface CrackEstimate {
   text: string;
 }
 
-export function crackEstimates(bits: number): CrackEstimate[] {
+export function crackEstimates(bits: number, lang = locale()): CrackEstimate[] {
   return SCENARIOS.map((scenario) => {
     const log10Seconds = log10SecondsToCrack(bits, scenario.guessesPerSecond);
-    return { scenario, log10Seconds, text: formatDuration(log10Seconds) };
+    return { scenario, log10Seconds, text: formatDuration(log10Seconds, lang) };
   });
 }
 
 /** For comparison in the UI: the universe is about 13.8 billion years old. */
 export const LOG10_AGE_OF_UNIVERSE_SECONDS = Math.log10(13.8e9 * SECONDS_PER_YEAR);
 
-export function formatBits(bits: number): string {
-  if (!Number.isFinite(bits) || bits <= 0) return "0";
-  return bits >= 100 ? Math.round(bits).toLocaleString("en-US") : bits.toFixed(1);
+export function formatBits(bits: number, lang = locale()): string {
+  if (!Number.isFinite(bits) || bits <= 0) return (0).toLocaleString(lang);
+  if (bits >= 100) return Math.round(bits).toLocaleString(lang);
+  return Number(bits.toFixed(1)).toLocaleString(lang, { minimumFractionDigits: 1 });
 }

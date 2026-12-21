@@ -21,7 +21,7 @@ export function ThemeToggle() {
           <Moon className="hidden dark:block" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-36">
+      <DropdownMenuContent align="end" className="w-fit min-w-36 max-w-[90vw]">
         <DropdownMenuRadioGroup value={theme ?? "system"} onValueChange={setTheme}>
           <DropdownMenuRadioItem value="light">
             <Sun /> Light

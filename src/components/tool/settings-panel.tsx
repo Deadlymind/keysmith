@@ -1,5 +1,7 @@
 "use client";
 
+import { plural, rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +48,7 @@ function LengthControl({
   const [draft, setDraft] = useState<string | null>(null);
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <Label htmlFor={id} className="text-sm font-medium">
           {label}
         </Label>
@@ -77,10 +79,11 @@ function LengthControl({
             className="h-8 w-20 text-right font-mono tabular"
             aria-describedby={`${id}-range`}
           />
-          <span className="w-16 text-sm text-muted-foreground">{unit}</span>
+          <span className="min-w-16 text-sm text-muted-foreground">{unit}</span>
         </div>
       </div>
       <Slider
+        dir="ltr"
         value={[value]}
         min={min}
         max={max}
@@ -92,7 +95,7 @@ function LengthControl({
         aria-label={label}
         className="[&_[data-slot=slider-range]]:bg-brand [&_[data-slot=slider-thumb]]:size-4 [&_[data-slot=slider-track]]:h-1.5"
       />
-      <div id={`${id}-range`} className="flex justify-between text-xs text-muted-foreground tabular">
+      <div id={`${id}-range`} dir="ltr" className="flex justify-between text-xs text-muted-foreground tabular">
         <span>{min}</span>
         <span>{max}</span>
       </div>
@@ -127,6 +130,7 @@ function SwitchRow({
         )}
       </div>
       <Switch
+        dir="ltr"
         id={id}
         checked={checked}
         disabled={disabled}
@@ -155,14 +159,14 @@ function SelectRow<T extends string>({
       <Label htmlFor={id} className="text-sm font-medium">
         {label}
       </Label>
-      <Select value={value} onValueChange={(v) => onChange(v as T)}>
-        <SelectTrigger id={id} className="w-48">
+      <Select dir={rtl() ? "rtl" : "ltr"} value={value} onValueChange={(v) => onChange(v as T)}>
+        <SelectTrigger id={id} className="w-fit min-w-48 max-w-full whitespace-normal data-[size=default]:h-auto">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
           {options.map((o) => (
             <SelectItem key={o.value} value={o.value}>
-              {o.label}
+              <span translate="no">{t(o.label)}</span>
             </SelectItem>
           ))}
         </SelectContent>
@@ -172,7 +176,13 @@ function SelectRow<T extends string>({
 }
 
 function Mono({ children }: { children: React.ReactNode }) {
-  return <span className="font-mono text-[0.95em] text-foreground">{children}</span>;
+  return <span dir="ltr" translate="no" className="font-mono text-[0.95em] text-foreground">{children}</span>;
+}
+
+/** Let each translation position the unchanged sample characters. */
+function WithSymbols({ message, symbols }: { message: string; symbols: string }) {
+  const [before, after] = t(message).split("{symbols}");
+  return <span translate="no">{before}<Mono>{[...symbols].join(" ")}</Mono>{after}</span>;
 }
 
 /* ------------------------------------------------------------------- password */
@@ -236,6 +246,8 @@ function PasswordSettings({ settings, update }: { settings: Settings; update: Up
             </div>
             <Input
               id={symbolId}
+              translate="no"
+              dir="ltr"
               value={o.symbolSet}
               onChange={(e) => set({ symbolSet: e.target.value })}
               maxLength={128}
@@ -247,10 +259,14 @@ function PasswordSettings({ settings, update }: { settings: Settings; update: Up
               aria-describedby={`${symbolId}-hint`}
               className="mt-2 bg-background font-mono"
             />
-            <p id={`${symbolId}-hint`} className="mt-1.5 text-xs text-muted-foreground">
+            <p id={`${symbolId}-hint`} translate="no" className="mt-1.5 text-xs text-muted-foreground">
               {usableSymbols.length === 0
-                ? "No usable symbols. Type the symbols a site accepts."
-                : `${usableSymbols.length} symbol${usableSymbols.length === 1 ? "" : "s"} in use. Letters, digits, spaces and duplicates are ignored.`}
+                ? t("No usable symbols. Type the symbols a site accepts.")
+                : plural(
+                    usableSymbols.length,
+                    "{count} symbol in use. Letters, digits, spaces and duplicates are ignored.",
+                    "{count} symbols in use. Letters, digits, spaces and duplicates are ignored.",
+                  )}
             </p>
           </div>
         )}
@@ -261,7 +277,7 @@ function PasswordSettings({ settings, update }: { settings: Settings; update: Up
         <div className="mt-1 divide-y">
           <SwitchRow
             label="Exclude look-alike characters"
-            hint={<>Leaves out <Mono>{[...LOOKALIKES].join(" ")}</Mono>, which are easy to misread.</>}
+            hint={<WithSymbols message="Leaves out {symbols}, which are easy to misread." symbols={LOOKALIKES} />}
             checked={o.excludeLookalikes}
             onChange={(excludeLookalikes) => set({ excludeLookalikes })}
           />
@@ -293,6 +309,7 @@ const WORD_CASES: { value: WordCase; label: string }[] = [
 ];
 
 function PassphraseSettings({ settings, update }: { settings: Settings; update: Update }) {
+  const lang = useLocale();
   const o = settings.passphrase;
   const set = (patch: Partial<Settings["passphrase"]>) => update({ ...settings, passphrase: { ...o, ...patch } });
   // Radix Select cannot hold an empty string, so separators are addressed by position.
@@ -312,13 +329,17 @@ function PassphraseSettings({ settings, update }: { settings: Settings; update: 
         <SwitchRow label="Add a digit" hint="One digit after a random word, for sites that require a number." checked={o.addNumber} onChange={(addNumber) => set({ addNumber })} />
         <SwitchRow
           label="Add a symbol"
-          hint={<>One of <Mono>{[...EXTRA_SYMBOLS].join(" ")}</Mono> after a random word.</>}
+          hint={<WithSymbols message="One of {symbols} after a random word." symbols={EXTRA_SYMBOLS} />}
           checked={o.addSymbol}
           onChange={(addSymbol) => set({ addSymbol })}
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Words come from the EFF Large Wordlist: {EFF_WORD_COUNT.toLocaleString("en-US")} words chosen to be easy to read, spell and tell apart.
+        <span translate="no">
+          {t("Words come from the EFF Large Wordlist: {size} words chosen to be easy to read, spell and tell apart.", {
+            size: EFF_WORD_COUNT.toLocaleString(lang),
+          })}
+        </span>
       </p>
     </div>
   );
@@ -371,7 +392,7 @@ function PronounceableSettings({ settings, update }: { settings: Settings; updat
       <div className="divide-y">
         <SelectRow label="Capitalisation" value={o.capitalisation} options={LETTER_CASES} onChange={(capitalisation) => set({ capitalisation })} />
         <SwitchRow label="End with two digits" checked={o.addDigits} onChange={(addDigits) => set({ addDigits })} />
-        <SwitchRow label="End with a symbol" hint={<>One of <Mono>{[...EXTRA_SYMBOLS].join(" ")}</Mono>.</>} checked={o.addSymbol} onChange={(addSymbol) => set({ addSymbol })} />
+        <SwitchRow label="End with a symbol" hint={<WithSymbols message="One of {symbols}." symbols={EXTRA_SYMBOLS} />} checked={o.addSymbol} onChange={(addSymbol) => set({ addSymbol })} />
       </div>
       <p className="text-xs text-muted-foreground">
         Consonants and vowels alternate, so the result can be read aloud. That pattern makes it weaker per character than a fully random password: use more
@@ -382,6 +403,7 @@ function PronounceableSettings({ settings, update }: { settings: Settings; updat
 }
 
 export function SettingsPanel({ settings, update }: { settings: Settings; update: Update }) {
+  useLocale();
   switch (settings.mode) {
     case "passphrase":
       return <PassphraseSettings settings={settings} update={update} />;

@@ -1,5 +1,8 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { Notice } from "./notice";
 import { useId, useState } from "react";
 import { Copy, Download, ListPlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -31,6 +34,7 @@ export function BulkPanel({
   reveal: boolean;
   clearSeconds: number;
 }) {
+  useLocale();
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [list, setList] = useState<string[]>([]);
@@ -56,7 +60,9 @@ export function BulkPanel({
       <h2 id={`${id}-title`} className="text-base font-semibold">
         Bulk generate
       </h2>
-      <p className="mt-1 text-sm text-muted-foreground">Up to {max} at once, using the settings above. Nothing is saved until you copy or download.</p>
+      <p translate="no" className="mt-1 text-sm text-muted-foreground">
+        {t("Up to {max} at once, using the settings above. Nothing is saved until you copy or download.", { max })}
+      </p>
 
       <div className="mt-4 flex flex-wrap items-end gap-3">
         <div>
@@ -88,18 +94,18 @@ export function BulkPanel({
           />
         </div>
         <Button onClick={generate} disabled={!plan.ok} size="lg">
-          <ListPlus /> Generate {count}
+          <ListPlus /> <span translate="no">{t("Generate {count}", { count })}</span>
         </Button>
       </div>
 
       {list.length > 0 && (
         <div className="mt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm font-medium tabular" data-testid="bulk-count">
-              {list.length} generated
+            <span translate="no" className="text-sm font-medium tabular" data-testid="bulk-count">
+              {t("{count} generated", { count: list.length })}
             </span>
             <div className="flex flex-wrap gap-1.5">
-              <Button variant="outline" size="sm" onClick={() => copySecret(list.join("\n"), clearSeconds, `Copied ${list.length} to the clipboard`)}>
+              <Button variant="outline" size="sm" onClick={() => copySecret(list.join("\n"), clearSeconds, list.length)}>
                 <Copy /> Copy all
               </Button>
               <Button
@@ -107,7 +113,7 @@ export function BulkPanel({
                 size="sm"
                 onClick={() => {
                   downloadText(`keysmith-${stamp()}.txt`, toTxt(list), "text/plain");
-                  toast.success("Saved as a text file");
+                  toast.success(<Notice message="Saved as a text file" />);
                 }}
               >
                 <Download /> .txt
@@ -117,7 +123,7 @@ export function BulkPanel({
                 size="sm"
                 onClick={() => {
                   downloadText(`keysmith-${stamp()}.csv`, toCsv(list), "text/csv");
-                  toast.success("Saved as a CSV file");
+                  toast.success(<Notice message="Saved as a CSV file" />);
                 }}
               >
                 <Download /> .csv
@@ -134,7 +140,9 @@ export function BulkPanel({
               rows={Math.min(list.length, 10)}
               wrap="off"
               spellCheck={false}
-              aria-label="Generated list"
+              translate="no"
+              dir="ltr"
+              aria-label={t("Generated list")}
               className="secret mt-2 block w-full resize-y rounded-xl border bg-muted/40 p-3 text-sm leading-relaxed whitespace-pre outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
               style={{ wordBreak: "normal", overflowWrap: "normal" }}
             />

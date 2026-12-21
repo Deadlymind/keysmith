@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { Notice } from "./notice";
+import { createElement, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 
 /**
@@ -117,7 +118,7 @@ export async function clearNow(fromGesture = true): Promise<void> {
   }
   if ((await writeToClipboard("")) || (await writeToClipboard(" "))) {
     finish();
-    toast.info("Clipboard cleared");
+    toast.info(createElement(Notice, { message: "Clipboard cleared" }));
     return;
   }
   if (!fromGesture) {
@@ -128,7 +129,7 @@ export async function clearNow(fromGesture = true): Promise<void> {
     return;
   }
   finish();
-  toast.warning("Could not clear the clipboard. Copy something else to replace the password.");
+  toast.warning(createElement(Notice, { message: "Could not clear the clipboard. Copy something else to replace the password." }));
 }
 
 /** Stops the countdown and leaves the clipboard as it is. */
@@ -140,13 +141,17 @@ export function cancelClear(): void {
  * Copies a secret. With `clearAfterSeconds` above zero the clipboard is emptied after that time,
  * unless the user has copied something else in the meantime (where the browser lets us tell).
  */
-export async function copySecret(text: string, clearAfterSeconds: number, message = "Copied to clipboard"): Promise<boolean> {
+export async function copySecret(text: string, clearAfterSeconds: number, count?: number): Promise<boolean> {
   const ok = await writeToClipboard(text);
   if (!ok) {
-    toast.error("Could not copy. Select the text and copy it manually.");
+    toast.error(createElement(Notice, { message: "Could not copy. Select the text and copy it manually." }));
     return false;
   }
   stopTimers();
+  const message = createElement(Notice, {
+    message: count === undefined ? "Copied to clipboard" : "Copied {count} to the clipboard",
+    count,
+  });
   if (clearAfterSeconds > 0) {
     copiedValue = text;
     const at = Date.now() + clearAfterSeconds * 1000;
@@ -155,7 +160,9 @@ export async function copySecret(text: string, clearAfterSeconds: number, messag
       if (pending) emit({ ...pending, remaining: Math.max(0, Math.ceil((pending.at - Date.now()) / 1000)) });
     }, 500);
     emit({ at, remaining: clearAfterSeconds, waiting: null });
-    toast.success(message, { description: `The clipboard will be cleared in ${clearAfterSeconds} seconds.` });
+    toast.success(message, {
+      description: createElement(Notice, { message: `The clipboard will be cleared in ${clearAfterSeconds} seconds.` }),
+    });
   } else {
     copiedValue = null;
     emit(null);

@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
+import { rtl, t } from "@/i18n";
+import { characterCount } from "./character-count";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check, Copy, Eye, EyeOff, RefreshCw, RotateCcw, Timer, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -48,6 +51,7 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 export function Generator({ active }: { active: boolean }) {
+  const lang = useLocale();
   const [settings, setSettings] = useState<Settings>(loadSettings);
   const [shown, setShown] = useState<Shown>(() => produce(settings, 0, Date.now()));
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -56,7 +60,7 @@ export function Generator({ active }: { active: boolean }) {
   const copiedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingClear = usePendingClear();
 
-  const plan = useMemo(() => planFor(settings), [settings]);
+  const plan = useMemo(() => planFor(settings, lang), [settings, lang]);
   const mode = MODES.find((m) => m.id === settings.mode) ?? MODES[0];
   const reveal = settings.reveal;
 
@@ -70,7 +74,7 @@ export function Generator({ active }: { active: boolean }) {
         value: previous.value,
         mode: previous.mode,
         bits: previous.bits,
-        time: new Date(previous.shownAt || now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+        time: previous.shownAt || now,
       };
       setHistory((list) => (list.some((h) => h.id === item.id) ? list : [item, ...list].slice(0, HISTORY_LIMIT)));
     }
@@ -142,25 +146,26 @@ export function Generator({ active }: { active: boolean }) {
       <div>
         <ToggleGroup
           type="single"
+          dir={rtl() ? "rtl" : "ltr"}
           value={settings.mode}
           onValueChange={(value) => {
             if (value) update({ ...settings, mode: value as Mode });
           }}
           variant="outline"
           aria-label="What to generate"
-          className="grid w-full grid-cols-2 sm:flex sm:w-fit"
+          className="grid w-full grid-cols-2 sm:flex sm:w-fit sm:max-w-full"
         >
           {MODES.map((m) => (
             <ToggleGroupItem
               key={m.id}
               value={m.id}
-              className="h-9 px-4 data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:text-brand-foreground data-[state=on]:hover:bg-brand/85 data-[state=on]:hover:text-brand-foreground"
+              className="h-auto min-h-9 min-w-0 shrink px-3 py-2 whitespace-normal data-[state=on]:border-brand data-[state=on]:bg-brand data-[state=on]:text-brand-foreground data-[state=on]:hover:bg-brand/85 data-[state=on]:hover:text-brand-foreground"
             >
-              {m.label}
+              <span translate="no">{t(m.label)}</span>
             </ToggleGroupItem>
           ))}
         </ToggleGroup>
-        <p className="mt-2 text-sm text-muted-foreground">{mode.hint}</p>
+        <p translate="no" className="mt-2 text-sm text-muted-foreground">{t(mode.hint)}</p>
       </div>
 
       {/* Output */}
@@ -171,13 +176,13 @@ export function Generator({ active }: { active: boolean }) {
           ) : (
             <p className="flex items-start gap-2 text-base text-destructive" role="alert">
               <AlertTriangle className="mt-0.5 size-5 shrink-0" />
-              <span>{plan.ok ? "Nothing generated yet." : plan.error}</span>
+              <span translate="no">{plan.ok ? t("Nothing generated yet.") : plan.error}</span>
             </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2 border-t bg-muted/40 px-3 py-2.5 sm:px-5">
-          <span className="mr-auto text-sm text-muted-foreground tabular" data-testid="output-length">
-            {shown.value !== null ? `${length} character${length === 1 ? "" : "s"}` : "No result"}
+          <span translate="no" className="me-auto text-sm text-muted-foreground tabular" data-testid="output-length">
+            {shown.value !== null ? characterCount(length) : t("No result")}
           </span>
           <Tooltip>
             <TooltipTrigger asChild>
@@ -221,12 +226,12 @@ export function Generator({ active }: { active: boolean }) {
         {pendingClear && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t bg-brand-soft px-3 py-2 text-sm sm:px-5" role="status" data-testid="clipboard-countdown" data-clipboard-bar="">
             <Timer className="size-4 text-brand-ink" />
-            <span className="mr-auto tabular">
+            <span translate="no" className="me-auto tabular">
               {pendingClear.waiting === "focus"
-                ? "Time is up. The clipboard will be cleared as soon as this tab is active again."
+                ? t("Time is up. The clipboard will be cleared as soon as this tab is active again.")
                 : pendingClear.waiting === "gesture"
-                  ? "Time is up. Your browser only allows this after a click: the clipboard will be cleared on your next click or key press."
-                  : `Clipboard will be cleared in ${pendingClear.remaining} s`}
+                  ? t("Time is up. Your browser only allows this after a click: the clipboard will be cleared on your next click or key press.")
+                  : t("Clipboard will be cleared in {seconds} s", { seconds: pendingClear.remaining })}
             </span>
             <Button variant="ghost" size="sm" onClick={() => void clearNow(true)}>
               Clear now
@@ -241,9 +246,9 @@ export function Generator({ active }: { active: boolean }) {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Settings */}
         <section className="rounded-2xl border bg-card p-5" aria-labelledby="settings-title">
-          <div className="mb-5 flex items-center justify-between gap-3">
-            <h2 id="settings-title" className="text-base font-semibold">
-              {mode.label} settings
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <h2 translate="no" id="settings-title" className="text-base font-semibold">
+              {t(`${mode.label} settings`)}
             </h2>
             <Button
               variant="ghost"
@@ -258,21 +263,21 @@ export function Generator({ active }: { active: boolean }) {
             </Button>
           </div>
           <SettingsPanel settings={settings} update={update} />
-          <div className="mt-6 flex items-center justify-between gap-4 border-t pt-4">
-            <div>
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-4 border-t pt-4">
+            <div className="min-w-44 flex-1">
               <Label htmlFor="clipboard-clear" className="text-sm font-medium">
                 Clear clipboard after copying
               </Label>
               <p className="mt-0.5 text-xs text-muted-foreground">So a copied password does not sit in the clipboard for hours.</p>
             </div>
-            <Select value={String(settings.clipboardClearSeconds)} onValueChange={(v) => updateQuietly({ ...settings, clipboardClearSeconds: Number(v) })}>
-              <SelectTrigger id="clipboard-clear" className="w-36">
+            <Select dir={rtl() ? "rtl" : "ltr"} value={String(settings.clipboardClearSeconds)} onValueChange={(v) => updateQuietly({ ...settings, clipboardClearSeconds: Number(v) })}>
+              <SelectTrigger id="clipboard-clear" className="w-auto min-w-36 max-w-full whitespace-normal data-[size=default]:h-auto">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {CLIPBOARD_CLEAR_CHOICES.map((seconds) => (
                   <SelectItem key={seconds} value={String(seconds)}>
-                    {clearLabel(seconds)}
+                    <span translate="no">{t(clearLabel(seconds))}</span>
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -287,7 +292,7 @@ export function Generator({ active }: { active: boolean }) {
           ) : (
             <section className="rounded-2xl border border-destructive/40 bg-destructive/5 p-5 text-sm" aria-label="Strength">
               <p className="font-medium text-destructive">These settings cannot produce a password.</p>
-              <p className="mt-1 text-muted-foreground">{plan.error}</p>
+              <p translate="no" className="mt-1 text-muted-foreground">{plan.error}</p>
             </section>
           )}
         </div>

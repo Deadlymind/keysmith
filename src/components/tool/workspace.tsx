@@ -1,5 +1,7 @@
 "use client";
 
+import { rtl } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { KeyRound, ShieldCheck, ShieldQuestion } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -21,6 +23,7 @@ function Skeleton() {
 }
 
 export function Workspace() {
+  useLocale();
   const ready = useClientReady();
   const params = useSearchParams();
   const router = useRouter();
@@ -40,15 +43,22 @@ export function Workspace() {
       </div>
 
       <Tabs
+        dir={rtl() ? "rtl" : "ltr"}
         value={tab}
-        onValueChange={(next) => router.replace(next === "check" ? `${pathname}?tab=check` : pathname, { scroll: false })}
+        onValueChange={(next) => {
+          const query = new URLSearchParams();
+          const lang = new URLSearchParams(window.location.search).get("lang");
+          if (next === "check") query.set("tab", "check");
+          if (lang) query.set("lang", lang);
+          router.replace(query.size ? `${pathname}?${query}` : pathname, { scroll: false });
+        }}
         className="mt-6 gap-6"
       >
-        <TabsList className="h-10 group-data-horizontal/tabs:h-10">
-          <TabsTrigger value="generate" className="px-4">
+        <TabsList className="min-h-10 max-w-full items-stretch group-data-horizontal/tabs:h-auto">
+          <TabsTrigger value="generate" className="h-auto min-w-0 flex-auto px-3 py-1.5 whitespace-normal sm:px-4">
             <KeyRound /> Generate
           </TabsTrigger>
-          <TabsTrigger value="check" className="px-4">
+          <TabsTrigger value="check" className="h-auto min-w-0 flex-auto px-3 py-1.5 whitespace-normal sm:px-4">
             <ShieldQuestion /> Check a password
           </TabsTrigger>
         </TabsList>

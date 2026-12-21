@@ -40,7 +40,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "Keysmith does not use tracking or advertising cookies. Two things are saved in your browser's local storage so they persist between visits: your light or dark theme preference, and your generator settings (mode, length, character sets, separator and similar choices). Neither contains a password. \"Reset all\" removes the saved settings, and you can clear both from your browser settings.",
+      "Keysmith does not use tracking or advertising cookies. Your browser saves your language, theme and generator settings (mode, length, character sets, separator and similar choices) locally. These preferences contain no passwords. “Reset all” clears the generator settings. You can clear all preferences in your browser settings.",
     ],
   },
   {
@@ -59,7 +59,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Working offline",
     body: [
-      "Once the generator has loaded you can disconnect from the internet and keep using every feature. This is a simple way to verify that nothing is sent anywhere.",
+      "Once the generator and your chosen language have loaded, you can disconnect and keep generating and checking passwords. Switching to a new language may require a connection.",
     ],
   },
   {
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand-ink">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 18, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 21, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-ink" />
         <p className="text-[15px]">

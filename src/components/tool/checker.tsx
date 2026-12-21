@@ -1,10 +1,13 @@
 "use client";
 
+import { rtl, t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { characterCount } from "./character-count";
 import { useId, useMemo, useState } from "react";
 import { AlertTriangle, Eye, EyeOff, Lightbulb, ShieldCheck, WifiOff, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
-import { MAX_ANALYSED_LENGTH, analyzePassword, type SegmentKind } from "@/lib/keysmith/analyze";
+import { MAX_ANALYSED_LENGTH, analyzePassword, type Segment, type SegmentKind } from "@/lib/keysmith/analyze";
 import { formatBits } from "@/lib/keysmith/strength";
 import { cn } from "@/lib/utils";
 import { SecretText } from "./secret-text";
@@ -20,6 +23,15 @@ const KIND_LABEL: Record<SegmentKind, string> = {
   random: "No pattern",
 };
 
+function segmentNote(segment: Segment) {
+  if (segment.kind !== "repeat") return t(segment.note);
+  if (!segment.repeat) return null;
+  const { single, unit, count } = segment.repeat;
+  if (single) return t("one character repeated {count} times", { count });
+  const [before, after] = t("“{unit}” repeated {count} times", { count }).split("{unit}");
+  return <>{before}<bdi dir="ltr">{unit}</bdi>{after}</>;
+}
+
 /**
  * Some browsers offer to save, fill or "improve" anything typed into a password field. A text
  * field that is masked with CSS avoids all of that; where the CSS is unsupported the field falls
@@ -34,6 +46,7 @@ function canMaskWithCss(): boolean {
  * else: it is not sent, stored or logged, and it is dropped when the tab is switched or closed.
  */
 export function Checker() {
+  const lang = useLocale();
   const id = useId();
   const [value, setValue] = useState("");
   const [reveal, setReveal] = useState(false);
@@ -61,14 +74,16 @@ export function Checker() {
           Password to check
         </Label>
         <div className="mt-2 flex gap-2">
-          <div className="relative flex-1">
+          <div className="relative min-w-0 flex-1">
             <input
               id={id}
               type={reveal || cssMask ? "text" : "password"}
               value={value}
               onChange={(e) => setValue(e.target.value)}
               maxLength={MAX_ANALYSED_LENGTH}
-              placeholder="Type or paste a password"
+              dir={value === "" && rtl() ? "rtl" : "ltr"}
+              translate="no"
+              placeholder={t("Type or paste a password")}
               autoComplete="off"
               autoCorrect="off"
               autoCapitalize="off"
@@ -104,8 +119,8 @@ export function Checker() {
             {reveal ? <EyeOff /> : <Eye />}
           </Button>
         </div>
-        <p id={`${id}-note`} className="mt-2 text-xs text-muted-foreground">
-          Up to {MAX_ANALYSED_LENGTH} characters. Checking a password you already use is safe here, but never type one into a site you do not trust.
+        <p id={`${id}-note`} translate="no" className="mt-2 text-xs text-muted-foreground">
+          {t("Up to {max} characters. Checking a password you already use is safe here, but never type one into a site you do not trust.", { max: MAX_ANALYSED_LENGTH })}
         </p>
       </section>
 
@@ -122,26 +137,31 @@ export function Checker() {
               <h2 id={`${id}-parts`} className="text-base font-semibold">
                 What a guessing program would see
               </h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {analysis.length} character{analysis.length === 1 ? "" : "s"}, split into the cheapest pieces to guess.
+              <p translate="no" className="mt-1 text-sm text-muted-foreground">
+                {t("{length}, split into the cheapest pieces to guess.", { length: characterCount(analysis.length) })}
               </p>
               <ul className="mt-3 space-y-2" data-testid="checker-segments">
                 {analysis.segments.map((segment) => (
                   <li key={`${segment.start}-${segment.end}`} className="flex items-center gap-3 rounded-xl border px-3 py-2">
                     <span
+                      translate="no"
                       className={cn(
-                        "shrink-0 rounded-md px-2 py-0.5 text-xs font-medium",
+                        "max-w-[38%] wrap-anywhere rounded-md px-2 py-0.5 text-xs font-medium",
                         segment.kind === "random" ? "bg-emerald-500/15 text-emerald-800 dark:text-emerald-200" : "bg-amber-500/20 text-amber-900 dark:text-amber-100",
                       )}
                     >
-                      {KIND_LABEL[segment.kind]}
+                      {t(KIND_LABEL[segment.kind])}
                     </span>
                     <div className="min-w-0 flex-1">
                       <SecretText value={segment.text} reveal={reveal} className="text-sm" />
-                      {(reveal || segment.kind !== "repeat") && <div translate={segment.kind === "repeat" ? "no" : undefined} className="text-xs text-muted-foreground">{segment.note}</div>}
+                      {(reveal || segment.kind !== "repeat") && (
+                        <div translate="no" className="text-xs wrap-anywhere text-muted-foreground">
+                          {segmentNote(segment)}
+                        </div>
+                      )}
                     </div>
                     <span className="shrink-0 text-sm tabular">
-                      {formatBits(segment.bits)} <span className="text-muted-foreground">bits</span>
+                      {formatBits(segment.bits, lang)} <span className="text-muted-foreground">bits</span>
                     </span>
                   </li>
                 ))}
@@ -153,9 +173,9 @@ export function Checker() {
                 <h2 className="flex items-center gap-2 text-base font-semibold">
                   <AlertTriangle className="size-4 text-amber-700 dark:text-amber-300" /> Weaknesses found
                 </h2>
-                <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm" data-testid="checker-warnings">
+                <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm" data-testid="checker-warnings">
                   {analysis.warnings.map((w) => (
-                    <li key={w}>{w}</li>
+                    <li translate="no" key={w}>{t(w)}</li>
                   ))}
                 </ul>
               </section>
@@ -165,9 +185,9 @@ export function Checker() {
               <h2 className="flex items-center gap-2 text-base font-semibold">
                 <Lightbulb className="size-4 text-brand-ink" /> Suggestions
               </h2>
-              <ul className="mt-2 list-disc space-y-1.5 pl-5 text-sm text-muted-foreground">
+              <ul className="mt-2 list-disc space-y-1.5 ps-5 text-sm text-muted-foreground">
                 {analysis.suggestions.map((s) => (
-                  <li key={s}>{s}</li>
+                  <li translate="no" key={s}>{t(s)}</li>
                 ))}
               </ul>
             </section>

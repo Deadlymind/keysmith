@@ -177,3 +177,22 @@
     word-break: break-all;
   }
 }
+
+/* Let translated actions wrap without shrinking their icons or clipping a second line. */
+html:not([lang="en"]) main [data-slot="button"]:not([data-size^="icon"]) {
+  max-width: 100%;
+  min-height: 2.25rem;
+  height: auto;
+  padding-block: 0.4rem;
+  white-space: normal;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+html:not([lang="en"]) main a[data-slot="button"] {
+  min-height: 2.75rem;
+}
+html:not([lang="en"]) [data-slot="select-trigger"] [data-slot="select-value"] {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  -webkit-line-clamp: unset;
+}

@@ -1,5 +1,8 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
+import { useMemo } from "react";
 import { Copy, History, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MODES, type Mode } from "@/lib/keysmith/generate";
@@ -11,8 +14,8 @@ export interface HistoryItem {
   value: string;
   mode: Mode;
   bits: number;
-  /** Clock time it was generated, already formatted. */
-  time: string;
+  /** Timestamp, so existing entries can follow language changes. */
+  time: number;
 }
 
 /** Earlier results from this visit. They are kept in memory and vanish when the page is closed or reloaded. */
@@ -29,10 +32,15 @@ export function HistoryPanel({
   onRemove: (id: number) => void;
   onClear: () => void;
 }) {
+  const lang = useLocale();
+  const clock = useMemo(
+    () => new Intl.DateTimeFormat(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" }),
+    [lang],
+  );
   return (
     <section className="rounded-2xl border bg-card p-5" aria-labelledby="history-title">
-      <div className="flex items-start justify-between gap-3">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-44 flex-1">
           <h2 id="history-title" className="flex items-center gap-2 text-base font-semibold">
             <History className="size-4 text-brand-ink" /> Session history
           </h2>
@@ -53,8 +61,8 @@ export function HistoryPanel({
             <li key={item.id} className="flex items-center gap-2 px-3 py-2">
               <div className="min-w-0 flex-1">
                 <SecretText value={item.value} reveal={reveal} className="text-sm" />
-                <div className="text-xs text-muted-foreground tabular">
-                  {item.time} · {MODES.find((m) => m.id === item.mode)?.label} · {formatBits(item.bits)} bits
+                <div translate="no" className="text-xs text-muted-foreground tabular">
+                  {clock.format(item.time)} · {t(MODES.find((m) => m.id === item.mode)?.label ?? "")} · {formatBits(item.bits, lang)} {t("bits")}
                 </div>
               </div>
               <Button variant="ghost" size="icon-sm" aria-label="Copy this password" onClick={() => onCopy(item.value)}>

@@ -1,3 +1,8 @@
+"use client";
+
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { characterCount } from "./character-count";
 import { cn } from "@/lib/utils";
 
 function tone(ch: string): string {
@@ -11,10 +16,11 @@ function tone(ch: string): string {
  * are easier to tell apart. When hidden, one bullet stands in for each character.
  */
 export function SecretText({ value, reveal, className }: { value: string; reveal: boolean; className?: string }) {
+  useLocale();
   const chars = Array.from(value);
   if (!reveal) {
     return (
-      <span className={cn("secret text-muted-foreground", className)} aria-label={`Hidden, ${chars.length} characters`}>
+      <span translate="no" className={cn("secret text-muted-foreground", className)} aria-label={t("Hidden, {length}", { length: characterCount(chars.length) })}>
         <span aria-hidden="true">{"•".repeat(chars.length)}</span>
       </span>
     );

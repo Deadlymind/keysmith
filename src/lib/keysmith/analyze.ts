@@ -22,6 +22,8 @@ export interface Segment {
   bits: number;
   /** What was recognised, for display. */
   note: string;
+  /** Keep the repeated unit out of translation keys. */
+  repeat?: { unit: string; count: number; single: boolean };
   /** Which dictionary matched, when `kind` is "dictionary". */
   source?: Dictionary["id"];
 }
@@ -289,6 +291,7 @@ function repeatMatches(chars: string[], blockBits: (block: string[]) => number):
       text: chars.slice(start, end).join(""),
       kind: "repeat",
       bits: blockBits(unit) + log2(bestRepeats),
+      repeat: { unit: unit.join(""), count: bestRepeats, single: bestBlock === 1 },
       note: bestBlock === 1 ? `one character repeated ${bestRepeats} times` : `“${unit.join("")}” repeated ${bestRepeats} times`,
     });
     start = end;

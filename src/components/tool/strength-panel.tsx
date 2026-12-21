@@ -1,3 +1,5 @@
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { Clock, Info } from "lucide-react";
 import { crackEstimates, formatBits, rateBits, LOG10_AGE_OF_UNIVERSE_SECONDS, type RatingId } from "@/lib/keysmith/strength";
 import { cn } from "@/lib/utils";
@@ -42,9 +44,10 @@ export function StrengthPanel({
   explain?: string[];
   className?: string;
 }) {
+  const lang = useLocale();
   const rating = rateBits(bits);
   const tone = TONE[rating.id];
-  const estimates = crackEstimates(bits);
+  const estimates = crackEstimates(bits, lang);
 
   return (
     <section className={cn("rounded-2xl border bg-card p-5", className)} aria-label="Strength">
@@ -54,26 +57,27 @@ export function StrengthPanel({
           <div className="mt-1 flex items-baseline gap-2">
             <span className="font-heading text-4xl font-bold tracking-tight tabular">
               {kind === "estimate" && bits > 0 ? "≈ " : ""}
-              {formatBits(bits)}
+              {formatBits(bits, lang)}
             </span>
             <span className="text-sm text-muted-foreground">bits</span>
           </div>
         </div>
         <div className="min-w-44 flex-1 sm:max-w-64">
           <div className="flex items-center justify-between gap-2">
-            <span className={cn("rounded-full border px-2.5 py-0.5 text-sm font-semibold", tone.chip)} data-testid="rating">
-              {rating.label}
+            <span translate="no" className={cn("rounded-full border px-2.5 py-0.5 text-sm font-semibold", tone.chip)} data-testid="rating">
+              {t(rating.label)}
             </span>
-            <span className="text-xs text-muted-foreground tabular">{rating.level} of 5</span>
+            <span translate="no" className="text-xs text-muted-foreground tabular">{t("{level} of 5", { level: rating.level })}</span>
           </div>
           <div
             className="mt-2 flex gap-1"
             role="meter"
-            aria-label="Strength"
+            translate="no"
+            aria-label={t("Strength")}
             aria-valuemin={1}
             aria-valuemax={5}
             aria-valuenow={rating.level}
-            aria-valuetext={rating.label}
+            aria-valuetext={t(rating.label)}
           >
             {[1, 2, 3, 4, 5].map((step) => (
               <span key={step} className={cn("h-1.5 flex-1 rounded-full", step <= rating.level ? tone.bar : "bg-muted")} />
@@ -82,7 +86,7 @@ export function StrengthPanel({
         </div>
       </div>
 
-      <p className="mt-3 text-sm text-muted-foreground">{rating.advice}</p>
+      <p translate="no" className="mt-3 text-sm text-muted-foreground">{t(rating.advice)}</p>
 
       <div className="mt-5">
         <h3 className="flex items-center gap-1.5 text-sm font-semibold">
@@ -90,15 +94,15 @@ export function StrengthPanel({
         </h3>
         <ul className="mt-2 divide-y rounded-xl border">
           {estimates.map((e) => (
-            <li key={e.scenario.id} className="grid gap-x-4 gap-y-1 px-3.5 py-3 sm:grid-cols-[1fr_auto] sm:items-baseline">
+            <li key={e.scenario.id} className="grid gap-x-4 gap-y-1 px-3.5 py-3 wrap-anywhere sm:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] sm:items-baseline">
               <div>
                 <div className="text-sm font-medium">
                   {e.scenario.label} <span className="font-normal text-muted-foreground">· {e.scenario.rate}</span>
                 </div>
                 <div className="text-xs text-muted-foreground">{e.scenario.assumption}</div>
               </div>
-              <div className="text-sm font-semibold tabular sm:text-right" data-testid={`crack-${e.scenario.id}`}>
-                {e.text}
+              <div className="text-sm font-semibold tabular sm:text-end" data-testid={`crack-${e.scenario.id}`}>
+                <span translate="no">{e.text}</span>
                 {e.log10Seconds > LOG10_AGE_OF_UNIVERSE_SECONDS && (
                   <div className="text-xs font-normal text-muted-foreground">longer than the age of the universe</div>
                 )}
@@ -120,11 +124,11 @@ export function StrengthPanel({
       {explain && explain.length > 0 && (
         <details className="mt-4 text-sm">
           <summary className="cursor-pointer font-medium select-none hover:text-brand-ink">How this is calculated</summary>
-          <ul className="mt-2 list-disc space-y-1 pl-5 text-muted-foreground">
+          <ul className="mt-2 list-disc space-y-1 ps-5 text-muted-foreground">
             {explain.map((line) => (
-              <li key={line}>{line}</li>
+              <li translate="no" key={line}>{line}</li>
             ))}
-            <li>Entropy is log2 of the number of equally likely results: {formatBits(bits)} bits.</li>
+            <li translate="no">{t("Entropy is log2 of the number of equally likely results: {bits} bits.", { bits: formatBits(bits, lang) })}</li>
           </ul>
         </details>
       )}

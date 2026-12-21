@@ -1,3 +1,4 @@
+import { locale, t } from "../../i18n";
 import { effWords, EFF_WORD_COUNT } from "./eff-wordlist";
 import { pick, sampleDistinct, type Rng } from "./random";
 
@@ -106,8 +107,8 @@ export type Plan = ReadyPlan | InvalidPlan;
 
 const log2 = Math.log2;
 
-function fmt(n: number): string {
-  return n.toLocaleString("en-US");
+function twoDecimals(n: number, lang: string): string {
+  return Number(n.toFixed(2)).toLocaleString(lang, { minimumFractionDigits: 2 });
 }
 
 /* ----------------------------------------------------------------- password */
@@ -180,29 +181,32 @@ export function passwordEntropyBits(setSizes: number[], length: number, requireE
   return fraction > 0 ? all + log2(fraction) : -Infinity;
 }
 
-export function planPassword(options: PasswordOptions): Plan {
+export function planPassword(options: PasswordOptions, lang = locale()): Plan {
   const { length, requireEach, noRepeats } = options;
   const sets = passwordCharSets(options);
-  if (sets.length === 0) return { ok: false, error: "Turn on at least one character set." };
+  if (sets.length === 0) return { ok: false, error: t("Turn on at least one character set.") };
   const empty = sets.find((s) => s.chars.length === 0);
   if (empty) {
     return {
       ok: false,
       error:
         empty.id === "symbols"
-          ? "The symbol set is empty. Add some symbols or turn symbols off."
-          : `No ${empty.label} are left after exclusions.`,
+          ? t("The symbol set is empty. Add some symbols or turn symbols off.")
+          : t("No {set} are left after exclusions.", { set: t(empty.label) }),
     };
   }
   const pool = sets.flatMap((s) => s.chars);
   if (noRepeats && length > pool.length) {
     return {
       ok: false,
-      error: `Only ${pool.length} different characters are available, so a ${length}-character password has to repeat some. Shorten it, add character sets, or allow repeats.`,
+      error: t(
+        "Only {pool} different characters are available, so a {length}-character password has to repeat some. Shorten it, add character sets, or allow repeats.",
+        { pool: pool.length, length },
+      ),
     };
   }
   if (requireEach && length < sets.length) {
-    return { ok: false, error: `A password needs at least ${sets.length} characters to include one from each selected set.` };
+    return { ok: false, error: t("A password needs at least {count} characters to include one from each selected set.", { count: sets.length }) };
   }
 
   const bits = passwordEntropyBits(
@@ -211,12 +215,18 @@ export function planPassword(options: PasswordOptions): Plan {
     requireEach,
     noRepeats,
   );
-  const explain = [`${length} characters from a pool of ${pool.length} (${sets.map((s) => `${s.chars.length} ${s.label}`).join(", ")})`];
+  const separator = lang === "ar" || lang === "ur" ? "، " : lang === "ja" || lang === "zh" ? "、" : ", ";
+  const groups = sets.map((s) => lang === "en" ? `${s.chars.length} ${s.label}` : `${t(s.label)} (${s.chars.length})`);
+  const explain = [
+    t("{length} characters from a pool of {pool} ({sets})", { length, pool: pool.length, sets: groups.join(separator) }),
+  ];
   const unconstrained = length * log2(pool.length);
   if (noRepeats || requireEach) {
-    const rules = [noRepeats && "no repeated characters", requireEach && sets.length > 1 && "at least one from each set"].filter(Boolean);
+    const rules = [noRepeats && t("no repeated characters"), requireEach && sets.length > 1 && t("at least one from each set")].filter(Boolean);
     if (rules.length > 0) {
-      explain.push(`Rules (${rules.join(", ")}) remove some combinations: ${(unconstrained - bits).toFixed(2)} bits less than free choice`);
+      explain.push(t("Rules ({rules}) remove some combinations: {bits} bits less than free choice", {
+        rules: rules.join(separator), bits: twoDecimals(unconstrained - bits, lang),
+      }));
     }
   }
 
@@ -242,24 +252,30 @@ function titleCase(word: string): string {
   return word.charAt(0).toUpperCase() + word.slice(1);
 }
 
-export function planPassphrase(options: PassphraseOptions, words: readonly string[] = effWords()): Plan {
+export function planPassphrase(options: PassphraseOptions, words: readonly string[] = effWords(), lang = locale()): Plan {
   const count = options.words;
-  if (words.length < 2) return { ok: false, error: "The word list is empty." };
+  if (words.length < 2) return { ok: false, error: t("The word list is empty.") };
   let bits = count * log2(words.length);
-  const explain = [`${count} words, each chosen from ${fmt(words.length)} (${log2(words.length).toFixed(2)} bits per word)`];
+  const explain = [
+    t("{count} words, each chosen from {size} ({bits} bits per word)", {
+      count, size: words.length.toLocaleString(lang), bits: twoDecimals(log2(words.length), lang),
+    }),
+  ];
   if (options.capitalisation === "mixed") {
     bits += count;
-    explain.push(`Each word is capitalised or not at random: +${count} bits`);
+    explain.push(t(`Each word is capitalised or not at random: +${count} bits`));
   }
   if (options.addNumber) {
     const extra = log2(10 * count);
     bits += extra;
-    explain.push(`One digit after a random word: +${extra.toFixed(2)} bits`);
+    explain.push(t("One digit after a random word: +{bits} bits", { bits: twoDecimals(extra, lang) }));
   }
   if (options.addSymbol) {
     const extra = log2(EXTRA_SYMBOLS.length * count);
     bits += extra;
-    explain.push(`One of ${EXTRA_SYMBOLS.length} symbols after a random word: +${extra.toFixed(2)} bits`);
+    explain.push(t("One of {count} symbols after a random word: +{bits} bits", {
+      count: EXTRA_SYMBOLS.length, bits: twoDecimals(extra, lang),
+    }));
   }
   return {
     ok: true,
@@ -311,10 +327,10 @@ const OBVIOUS_PIN_COUNT = 30;
 export function planPin(options: PinOptions): Plan {
   const { length, avoidObvious } = options;
   let bits = length * log2(10);
-  const explain = [`${length} digits (${log2(10).toFixed(2)} bits per digit)`];
+  const explain = [t(`${length} digits (${log2(10).toFixed(2)} bits per digit)`)];
   if (avoidObvious) {
     bits += Math.log1p(-OBVIOUS_PIN_COUNT / 10 ** length) / Math.LN2;
-    explain.push(`${OBVIOUS_PIN_COUNT} obvious PINs are skipped (one repeated digit, or a straight run such as 1234 or 9876)`);
+    explain.push(t(`${OBVIOUS_PIN_COUNT} obvious PINs are skipped (one repeated digit, or a straight run such as 1234 or 9876)`));
   }
   return {
     ok: true,
@@ -333,22 +349,26 @@ export function planPin(options: PinOptions): Plan {
 
 export function planPronounceable(options: PronounceableOptions): Plan {
   const letters = options.length - (options.addDigits ? 2 : 0) - (options.addSymbol ? 1 : 0);
-  if (letters < 2) return { ok: false, error: "Too short for the selected extras." };
+  if (letters < 2) return { ok: false, error: t("Too short for the selected extras.") };
   const consonants = Math.ceil(letters / 2);
   const vowels = Math.floor(letters / 2);
   let bits = consonants * log2(CONSONANTS.length) + vowels * log2(VOWELS.length);
-  const explain = [`${letters} letters: ${consonants} of ${CONSONANTS.length} consonants alternating with ${vowels} of ${VOWELS.length} vowels`];
+  const explain = [
+    t("{letters} letters: {consonants} of {totalConsonants} consonants alternating with {vowels} of {totalVowels} vowels", {
+      letters, consonants, totalConsonants: CONSONANTS.length, vowels, totalVowels: VOWELS.length,
+    }),
+  ];
   if (options.capitalisation === "mixed") {
     bits += letters;
-    explain.push(`Each letter is upper or lower case at random: +${letters} bits`);
+    explain.push(t("Each letter is upper or lower case at random: +{bits} bits", { bits: letters }));
   }
   if (options.addDigits) {
     bits += log2(100);
-    explain.push(`Two digits at the end: +${log2(100).toFixed(2)} bits`);
+    explain.push(t(`Two digits at the end: +${log2(100).toFixed(2)} bits`));
   }
   if (options.addSymbol) {
     bits += log2(EXTRA_SYMBOLS.length);
-    explain.push(`One of ${EXTRA_SYMBOLS.length} symbols at the end: +${log2(EXTRA_SYMBOLS.length).toFixed(2)} bits`);
+    explain.push(t(`One of ${EXTRA_SYMBOLS.length} symbols at the end: +${log2(EXTRA_SYMBOLS.length).toFixed(2)} bits`));
   }
   return {
     ok: true,

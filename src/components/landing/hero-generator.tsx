@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useState } from "react";
 import Link from "next/link";
 import { ArrowRight, Check, Copy, RefreshCw } from "lucide-react";
@@ -39,17 +41,18 @@ function make(): string[] {
 }
 
 function Live() {
+  const lang = useLocale();
   const [values, setValues] = useState(make);
   const [copied, setCopied] = useState<string | null>(null);
   return (
     <div className="space-y-3">
       {SAMPLES.map((sample, i) => (
         <div key={sample.id} className="rounded-2xl border bg-card p-4">
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>{sample.label}</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span translate="no">{t(sample.label)}</span>
             {sample.plan.ok && (
-              <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-800 tabular dark:text-emerald-200">
-                {formatBits(sample.plan.bits)} bits · {rateBits(sample.plan.bits).label}
+              <span translate="no" className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-800 tabular dark:text-emerald-200">
+                {formatBits(sample.plan.bits, lang)} {t("bits")} · {t(rateBits(sample.plan.bits).label)}
               </span>
             )}
           </div>
@@ -58,7 +61,8 @@ function Live() {
             <Button
               variant="ghost"
               size="icon-lg"
-              aria-label={`Copy this ${sample.id}`}
+              translate="no"
+              aria-label={t(`Copy this ${sample.id}`)}
               onClick={async () => {
                 if (await copySecret(values[i], 0)) setCopied(sample.id);
               }}
