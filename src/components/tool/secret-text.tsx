@@ -20,7 +20,7 @@ export function SecretText({ value, reveal, className }: { value: string; reveal
     );
   }
   return (
-    <span className={cn("secret", className)}>
+    <span translate="no" dir="ltr" className={cn("secret", className)}>
       {chars.map((ch, i) =>
         ch === " " ? (
           // A real space, so selecting and copying by hand still gives the right text; tinted to stay visible.

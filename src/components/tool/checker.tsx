@@ -138,7 +138,7 @@ export function Checker() {
                     </span>
                     <div className="min-w-0 flex-1">
                       <SecretText value={segment.text} reveal={reveal} className="text-sm" />
-                      <div className="text-xs text-muted-foreground">{segment.note}</div>
+                      {(reveal || segment.kind !== "repeat") && <div translate={segment.kind === "repeat" ? "no" : undefined} className="text-xs text-muted-foreground">{segment.note}</div>}
                     </div>
                     <span className="shrink-0 text-sm tabular">
                       {formatBits(segment.bits)} <span className="text-muted-foreground">bits</span>
