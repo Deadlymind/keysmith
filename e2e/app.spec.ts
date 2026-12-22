@@ -9,6 +9,9 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
+// What cannot be pressed is reported with the reason, not after a minute without one.
+test.use({ actionTimeout: 15_000 });
+
 const secretOf = async (page: Page) => (await page.getByTestId("secret").locator(".secret").textContent()) ?? "";
 const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 const stored = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
@@ -54,6 +57,29 @@ const cutWords = (page: Page) =>
       if (pen.measureText(field.placeholder).width > room + 1) found.push(`cut off in its field: ${field.placeholder}`);
     }
     return found;
+  });
+
+/** What lies over something that can be pressed, all the way down the page. */
+const covered = (page: Page) =>
+  page.evaluate(() => {
+    const found = new Set<string>();
+    const named = (part: Element) => `${part.tagName.toLowerCase()}.${part.className} "${(part.getAttribute("aria-label") ?? part.textContent ?? "").trim().slice(0, 30)}"`;
+    const parts = [...document.querySelectorAll<HTMLElement>("a, button, label, input, select, textarea, summary, [role=slider]")].filter((part) => part.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions));
+    for (let place = 0; place < document.documentElement.scrollHeight; place += innerHeight / 2) {
+      scrollTo({ top: place, behavior: "instant" });
+      for (const part of parts) {
+        const { left, top, width, height } = part.getBoundingClientRect();
+        if (width <= 4 || height <= 4) continue;
+        for (const [across, down] of [[0.5, 0.5], [0.15, 0.2], [0.85, 0.2], [0.15, 0.8], [0.85, 0.8]]) {
+          // Nothing is found outside the window, and the page may run under the bar at its foot.
+          const over = document.elementFromPoint(left + width * across, top + height * down);
+          if (!over || part.contains(over) || over.contains(part) || (over.closest(".dock") && !part.closest(".dock"))) continue;
+          found.add(`${named(over)} lies over ${named(part)}`);
+        }
+      }
+    }
+    scrollTo({ top: 0, behavior: "instant" });
+    return [...found];
   });
 
 /** Closes the messages and goes back up, for a picture of the bench itself. */
@@ -277,49 +303,48 @@ test("keeps a list of what was made", async ({ page }) => {
   const copy = dock(page).getByRole("button", { name: /^Cop/ });
   // What was copied is on the list at once. What was taken off it does not come back.
   await copy.click();
-  console.log("copied");
   await page.getByRole("tab", { name: "Session history" }).click();
   const made = page.getByTestId("visit").getByRole("listitem");
   await expect(made).toHaveCount(1);
   await expect(made).toContainText(text);
   await page.getByRole("button", { name: "Remove from history" }).click();
-  console.log("removed");
   await take(page, "Passphrase");
-  console.log("took Passphrase");
   await expect(made).toHaveCount(0);
   for (const kind of ["PIN", "Pattern", "Password"]) {
     await copy.click();
-    console.log("copied");
-    const secret = await secretOf(page);
-    console.log(`${secret.length} characters`);
-    await expect(made.first()).toContainText(secret);
-    console.log("listed");
+    await expect(made.first()).toContainText(await secretOf(page));
     await take(page, kind);
-    console.log(`took ${kind}`);
   }
   await expect(made).toHaveCount(3);
-  console.log("three");
   await page.locator(".drawers").scrollIntoViewIfNeeded();
   await settle(page, 300);
   await shoot(page, "drawer-visit");
   expect(await serious(page)).toEqual([]);
 });
 
-test("goes from one kind of key to the next", async ({ page }) => {
-  await open(page);
-  for (const kind of ["Passphrase", "PIN", "Pronounceable", "Pattern", "Password", "PIN", "Passphrase", "PIN"]) {
-    await take(page, kind);
-    console.log(`took ${kind}`);
-    await expect(page.locator(".hook:has(input:checked)")).toHaveText(kind);
-    console.log("checked");
-    await settle(page, 100);
-    console.log("settled");
-  }
-});
-
-test.afterEach(async ({ page }, info) => {
-  if (info.status === "timedOut") await shoot(page, `stuck-${info.title.toLowerCase().replaceAll(/[^a-z]+/g, "-")}`);
-});
+// The secret stands close to the rail and to the ruler. Nothing of it may lie over what can be pressed.
+for (const [name, size] of Object.entries({ ...sizes, laptop: { width: 1280, height: 720 }, narrow: { width: 360, height: 740 } })) {
+  test(`keeps everything within reach: ${name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    const found = new Set<string>();
+    for (const [address, kinds] of [
+      ["/", ["Passphrase", "PIN", "Password"]],
+      ["/generator/", ["Passphrase", "PIN", "Pronounceable", "Pattern", "Secrets for code", "Password"]],
+    ] as const) {
+      await open(page, address);
+      for (const kind of kinds) {
+        await take(page, kind);
+        await expect(page.locator(".hook:has(input:checked)")).toHaveText(kind);
+        for (const length of kind === "Pattern" ? ["as it is"] : ["as it is", "Home", "End"]) {
+          if (length !== "as it is") await stop(page).press(length);
+          await settle(page, 50);
+          for (const one of await covered(page)) found.add(`${address} ${kind}, ${length}: ${one}`);
+        }
+      }
+    }
+    expect([...found]).toEqual([]);
+  });
+}
 
 test("keeps up with quick hands", async ({ page }) => {
   const problems = watch(page);

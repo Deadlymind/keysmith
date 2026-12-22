@@ -26,29 +26,23 @@ export interface StageProps {
 
 const units = (value: number): string => `calc(var(--u) * ${Math.round(value * 100) / 100})`;
 
-/** Top of a line to its baseline, and the height of the line, in the typeface for secrets. */
+/** Top of a letter's box to its baseline, and the height of the box, in the typeface for secrets. */
 const ASCENT = 0.95;
 const BODY = 1.24;
 
-/** The characters on their pins. Both sides of a key are one text: the second half stands one tall line further down. */
+/**
+ * The characters on their pins. Both sides of a key are one text in two rows, with the key in the gap
+ * between them. The rows are no higher than their letters: tall lines would lie over the rail above,
+ * unseen, and catch every click that is meant for it.
+ */
 function Standing({ layout, list, reveal, words }: { layout: Layout; list: readonly Unit[]; reveal: boolean; words: boolean }) {
-  const { x, y, half, deepest, gap, font, sides, slot, perSide, hanging } = layout;
+  const { x, y, half, deepest, gap, font, slot, perSide, hanging } = layout;
   const out = half + gap + (words ? deepest : 0);
-  let style: CSSProperties;
-  if (hanging) {
-    style = { insetInlineStart: units(x + out), insetBlockStart: units(y), width: units(layout.width - x - out), fontSize: units(font), lineHeight: units(slot) };
-  } else {
-    const upper = y - out - font * 0.22;
-    const lower = y + out + font * 0.72;
-    const line = sides === 2 ? lower - upper : font * 1.3;
-    style = {
-      insetInlineStart: units(x),
-      insetBlockStart: units(upper - (line - BODY * font) / 2 - ASCENT * font),
-      width: units(perSide * slot + 0.4),
-      fontSize: units(font),
-      lineHeight: units(line),
-    };
-  }
+  const upper = y - out - font * 0.22;
+  const lower = y + out + font * 0.72;
+  const style: CSSProperties = hanging
+    ? { insetInlineStart: units(x + out), insetBlockStart: units(y), width: units(layout.width - x - out), fontSize: units(font), lineHeight: units(slot) }
+    : { insetInlineStart: units(x), insetBlockStart: units(upper - ASCENT * font), width: units(perSide * slot + 0.4), fontSize: units(font), lineHeight: BODY, rowGap: units(lower - upper - BODY * font) };
   return (
     <p className="standing" style={style} aria-hidden="true" translate="no" data-user-content="" data-words={words || undefined}>
       {list.map((unit, index) => (

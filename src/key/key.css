@@ -86,14 +86,14 @@
 }
 .standing {
   position: absolute;
+  display: flex;
+  flex-wrap: wrap;
   color: var(--pale);
   font-family: var(--mono);
   font-weight: 500;
-  white-space: nowrap;
-  white-space-collapse: preserve;
 }
 .standing span {
-  display: inline-block;
+  flex: none;
   text-align: center;
   white-space: pre;
 }
@@ -105,10 +105,6 @@
   font-style: normal;
   color: var(--steel);
 }
-.drawing[data-size="wide"] .standing,
-.drawing[data-size="slim"] .standing {
-  white-space: normal;
-}
 .stage [data-kind="digit"] {
   color: var(--digit);
 }
@@ -118,8 +114,11 @@
 .stage [data-kind="fixed"] {
   color: var(--steel);
 }
+.drawing[data-size="slim"] .standing[data-words] {
+  flex-direction: column;
+  flex-wrap: nowrap;
+}
 .drawing[data-size="slim"] .standing[data-words] span {
-  display: block;
   text-align: start;
 }
 .block-text {
