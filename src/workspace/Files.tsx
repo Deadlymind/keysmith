@@ -40,13 +40,24 @@ function File({ name, title, note, text, hide, clearAfter, children }: { name: s
   );
 }
 
+/** A key may wrap anywhere, but the comment behind it stays in one piece. */
+function PublicKey({ text }: { text: string }) {
+  const [kind, key, ...comment] = text.split(" ");
+  if (comment.length === 0) return text;
+  return (
+    <>
+      {kind} {key} <span className="file-comment">{comment.join(" ")}</span>
+    </>
+  );
+}
+
 /** The two or three files of a key pair. */
 export function PairFiles({ pair, reveal, clearAfter }: { pair: Pair; reveal: boolean; clearAfter: number }) {
   return (
     <div className="files" data-count={pair.parts.length}>
       {pair.parts.map((part) => (
         <File key={part.id} name={part.file} title={PART_NAMES[part.id]} note={PART_NOTES[part.id]} text={part.text} hide={!reveal && part.id !== "public"} clearAfter={part.id === "public" ? 0 : clearAfter}>
-          {part.text}
+          {part.id === "public" ? <PublicKey text={part.text} /> : part.text}
         </File>
       ))}
       {pair.fingerprint ? (

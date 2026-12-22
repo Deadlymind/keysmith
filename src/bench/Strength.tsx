@@ -6,11 +6,14 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Powers } from "./Powers";
 
+/** The room a word takes, counted in ordinary letters: "Mükemmel" is wider than its eight letters say. */
+const lettersIn = (word: string) => Array.from(word).reduce((sum, letter) => sum + (/[mwшщжюыфм]/iu.test(letter) ? 170 : /[ijltfrłіI]/u.test(letter) ? 65 : 100), 0) / 100;
+
 /** The rating in one word, as large as it fits: "Excellent" is short, "Ausgezeichnet" is not. */
 export function RatingWord({ bits, as: Tag = "p", testId }: { bits: number; as?: "h2" | "p"; testId: string }) {
   useLocale();
   const word = t(rateBits(bits).label);
-  const longest = Math.max(...word.split(/\s+/).map((part) => Array.from(part).length));
+  const longest = Math.max(...word.split(/\s+/).map(lettersIn));
   return (
     <div className="rating">
       <Tag className="rating-word" data-testid={testId} translate="no" style={{ "--letters": longest } as CSSProperties}>

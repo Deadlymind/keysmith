@@ -36,7 +36,7 @@
   --sans: "Loadout Script", var(--font-inclusive), system-ui, sans-serif;
   --display: "Loadout Script", var(--font-rokkitt), Rockwell, "Roboto Slab", Georgia, serif;
   --mono: var(--font-atkinson), ui-monospace, Consolas, monospace;
-  --letter: 0.48;
+  --letter: 0.52;
   --side: clamp(16px, 4.6vw, 72px);
   --width: 1360px;
 
@@ -181,12 +181,14 @@ h1 {
   font-weight: 800;
   line-height: 0.92;
   letter-spacing: -0.025em;
+  word-spacing: -0.07em;
 }
 h2 {
   font-size: clamp(2.125rem, 1.5rem + 2.7vw, 3.75rem);
   font-weight: 750;
   line-height: 0.98;
   letter-spacing: -0.018em;
+  word-spacing: -0.06em;
 }
 h3 {
   font-size: 1.375rem;

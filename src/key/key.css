@@ -146,7 +146,9 @@
   position: absolute;
   inset: 0 0 auto;
   width: 100%;
+  max-width: none;
   height: 20px;
+  overflow: visible;
 }
 .rule > svg path {
   fill: none;
@@ -293,7 +295,7 @@
 .rule-field {
   position: absolute;
   inset-block-start: 8px;
-  inset-inline-start: 5%;
+  inset-inline-start: 5.5%;
   cursor: auto;
 }
 .hang-field {

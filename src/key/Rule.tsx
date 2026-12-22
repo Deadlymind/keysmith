@@ -144,7 +144,8 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
   return (
     <div className="rule" onPointerDown={(event) => press(event, true)}>
       <svg viewBox={`0 0 ${width} 20`} preserveAspectRatio="none" aria-hidden="true">
-        <path d={`M${x} 1H${width}`} />
+        {/* It runs on to the edge of the bench, however much wider than the drawing that is. */}
+        <path d={`M${x} 1H${width + 1200}`} />
         {Array.from({ length: scale.max - scale.min + 1 }, (_, index) => scale.min + index).map((count) => (
           <path key={count} d={`M${(x + placeOf(count)).toFixed(1)} 0V${count % 4 === 0 ? 14 : 8}`} />
         ))}

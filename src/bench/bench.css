@@ -4,6 +4,7 @@
 }
 .mat {
   position: relative;
+  overflow-x: clip;
   padding-block: 14px 22px;
   border-block-end: 1px solid var(--mat-rim);
 }
@@ -192,7 +193,7 @@
   container-type: inline-size;
   width: 100%;
 }
-/* --letter is how wide a letter of the display typeface is, as a share of its size. */
+/* --letter is how wide an ordinary letter of the display typeface is, as a share of its size. */
 .rating-word {
   font: 800 min(clamp(2.75rem, 2rem + 3.4vw, 5.25rem), 100cqi / (var(--letters) * var(--letter))) / 0.9 var(--display);
   letter-spacing: -0.03em;
@@ -358,11 +359,35 @@
   margin-block-start: 14px;
 }
 .working summary {
+  display: grid;
+  grid-template-columns: 10px 1fr;
+  gap: 10px;
   width: fit-content;
   padding-block: 6px;
   font-weight: 600;
+  list-style: none;
   text-decoration: underline;
   text-underline-offset: 0.22em;
+}
+.working summary::-webkit-details-marker {
+  display: none;
+}
+.working summary::before {
+  content: "";
+  height: 11px;
+  margin-block-start: 0.45em;
+  background: currentColor;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transition: rotate 150ms ease-out;
+}
+[dir="rtl"] .working summary::before {
+  scale: -1 1;
+}
+.working[open] summary::before {
+  rotate: 90deg;
+}
+[dir="rtl"] .working[open] summary::before {
+  rotate: -90deg;
 }
 .working + .working {
   margin-block-start: 4px;

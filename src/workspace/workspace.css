@@ -283,6 +283,10 @@
   /* A key has no words: every line is filled to its end. */
   word-break: break-all;
 }
+.file-comment {
+  display: inline-block;
+  max-width: 100%;
+}
 .file pre[data-lines] {
   font-size: 0.875rem;
   white-space: pre;
@@ -784,6 +788,12 @@ body:has(:not([hidden]) > .dock) .bottom {
   .dock .k-keys,
   .dock-strength span {
     display: none;
+  }
+}
+/* A tablet has two columns: the characters on one side, all that is about rules on the other. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  .panels[data-mode="password"] .panel:nth-child(2) {
+    grid-row: span 2;
   }
 }
 @media (max-width: 1100px) {

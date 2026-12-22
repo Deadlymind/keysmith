@@ -1,7 +1,7 @@
 // The main journeys through Keysmith: cutting a key, changing it, taking it along, and what is
 // kept afterwards. The secrets are random, so the tests compare what is on screen with what comes out.
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, readdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
@@ -565,6 +565,34 @@ for (const lang of ["de", "ar", "ru"]) {
     });
   }
 }
+
+test("has room for every rating in every language", async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.setViewportSize(sizes.desktop);
+  const broken: string[] = [];
+  for (const lang of ["en", ...readdirSync("public/locales").map((file) => path.basename(file, ".json"))]) {
+    await page.goto(`/generator/?tab=check&lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    for (const typed of ["parrot", "k7Qz2x", "k7Qz2xV9p", "k7Qz2xV9pLm4", "k7Qz2xV9pLm4Rt8wB3"]) {
+      await page.locator(".typed input").fill(typed);
+      // One frame for every word: a word in two lines has two. What it needs helps to set --letter right.
+      const found = await page.getByTestId("rating").evaluate((element) => {
+        const text = element.firstChild as Text;
+        const size = Number.parseFloat(getComputedStyle(element).fontSize);
+        return [...text.data.matchAll(/\S+/g)].flatMap((word) => {
+          const range = document.createRange();
+          range.setStart(text, word.index);
+          range.setEnd(text, word.index + word[0].length);
+          const lines = [...range.getClientRects()].filter((line) => line.width > 1);
+          const width = lines.reduce((sum, line) => sum + line.width, 0);
+          return lines.length > 1 || width > element.clientWidth + 1 ? [`${word[0]} needs ${(width / size).toFixed(2)} em, has ${(element.clientWidth / size).toFixed(2)}`] : [];
+        });
+      });
+      broken.push(...found.map((one) => `${lang}: ${one}`));
+    }
+  }
+  expect(broken).toEqual([]);
+});
 
 test("fits a small laptop", async ({ page }) => {
   for (const [name, width, height] of [["laptop", 1024, 720], ["low", 1366, 650], ["usual", 1536, 730]] as const) {
