@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { analyzePassword } from "@/engine/analyze";
 import { bitUnit, crackEstimates, formatBits, rateBits } from "@/engine/strength";
 import { t } from "@/i18n";
@@ -9,23 +9,15 @@ import { useLocale } from "@/use-locale";
 import { CheckKey } from "@/bench/CheckKey";
 import { Parts } from "@/bench/Parts";
 import { PasswordField } from "@/bench/PasswordField";
+import { FIRST_SAMPLE, Samples, useTyped } from "@/bench/Samples";
 import { handTyped } from "@/bench/visit";
-
-const SAMPLES = ["Summer2026!", "P@ssw0rd123", "qwertyuiop"];
 
 /** One's own password on the same bench: what is easy to guess hardly leaves a mark. */
 export function Try() {
   const lang = useLocale();
-  const [value, setValue] = useState(SAMPLES[0]);
-  const [reveal, setReveal] = useState(true);
+  const { value, reveal, setReveal, type, pick } = useTyped(() => FIRST_SAMPLE);
   const analysis = useMemo(() => analyzePassword(value), [value]);
   const [, , fast] = crackEstimates(analysis.bits, lang);
-
-  /** The samples are there to be read. What somebody types themselves is covered at once. */
-  const type = (next: string) => {
-    if (SAMPLES.includes(value)) setReveal(false);
-    setValue(next);
-  };
 
   return (
     <section className="try mat" aria-labelledby="try">
@@ -36,26 +28,7 @@ export function Try() {
         </div>
         <div>
           <PasswordField value={value} onChange={type} reveal={reveal} onReveal={setReveal} />
-          <div className="try-samples">
-            <span id="try-samples">Or try one of these</span>
-            <div role="group" aria-labelledby="try-samples">
-              {SAMPLES.map((sample) => (
-                <button
-                  key={sample}
-                  type="button"
-                  className="btn small mono"
-                  translate="no"
-                  aria-pressed={value === sample}
-                  onClick={() => {
-                    setValue(sample);
-                    setReveal(true);
-                  }}
-                >
-                  {sample}
-                </button>
-              ))}
-            </div>
-          </div>
+          <Samples value={value} onPick={pick} />
         </div>
       </div>
       <CheckKey analysis={analysis} reveal={reveal} />

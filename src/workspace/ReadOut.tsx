@@ -11,15 +11,39 @@ import { usePrint } from "./usePrint";
 interface Tile {
   text: string;
   kind: string;
-  said: string;
+  /** Every letter with its name, in case it is misheard. */
+  spelled: string;
+  /** For the voice, which can say a word as a word. */
+  spoken: string;
+  /** What stands between this word and the next. */
+  after: { text: string; kind: string }[];
 }
 
-/** Words are read as words, with their letters in case one is misheard. Everything else goes one by one. */
+/**
+ * Words are read as words and take along the hyphen, digit or space behind them. Everything else
+ * goes one by one.
+ */
 function tilesOf(pieces: readonly Piece[]): Tile[] {
-  return pieces.flatMap((piece): Tile[] => {
-    if (piece.kind === "word") return [{ text: piece.text, kind: "word", said: [...piece.text].map(spell).join(" ") }];
-    return [...piece.text].map((character) => ({ text: character === " " ? "␣" : character, kind: kindOf(character), said: spell(character) }));
-  });
+  const tiles: Tile[] = [];
+  for (const piece of pieces) {
+    if (piece.kind === "word") {
+      tiles.push({ text: piece.text, kind: "word", spelled: [...piece.text].map(spell).join(" "), spoken: piece.text, after: [] });
+      continue;
+    }
+    for (const character of piece.text) {
+      const sign = { text: character === " " ? "␣" : character, kind: kindOf(character) };
+      const name = spell(character);
+      const word = tiles.at(-1);
+      if (word?.kind === "word") {
+        word.after.push(sign);
+        word.spelled += `, ${name}`;
+        word.spoken += `, ${name}`;
+      } else {
+        tiles.push({ ...sign, spelled: name, spoken: name, after: [] });
+      }
+    }
+  }
+  return tiles;
 }
 
 const listenToVoices = (listener: () => void) => {
@@ -53,7 +77,7 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
     }
     const voice = localVoice(lang);
     if (!voice) return;
-    const words = new SpeechSynthesisUtterance(tiles.map((tile) => (tile.kind === "word" ? tile.text : tile.said)).join(", "));
+    const words = new SpeechSynthesisUtterance(tiles.map((tile) => tile.spoken).join(", "));
     words.voice = voice;
     words.lang = voice.lang;
     words.rate = 0.75;
@@ -67,8 +91,15 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
     <ol className="spelled" data-words={words || undefined} translate="no" data-user-content="" dir="ltr">
       {tiles.map((tile, index) => (
         <li key={index} data-kind={tile.kind}>
-          <b>{tile.text}</b>
-          <span>{tile.said}</span>
+          <b>
+            {tile.text}
+            {tile.after.map((sign, place) => (
+              <i key={place} data-kind={sign.kind}>
+                {sign.text}
+              </i>
+            ))}
+          </b>
+          <span>{tile.spelled}</span>
         </li>
       ))}
     </ol>

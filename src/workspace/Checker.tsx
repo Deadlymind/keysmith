@@ -1,15 +1,16 @@
 "use client";
 
 import { WifiOff } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import { analyzePassword, MAX_ANALYSED_LENGTH } from "@/engine/analyze";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { CheckKey } from "@/bench/CheckKey";
 import { Parts } from "@/bench/Parts";
 import { PasswordField } from "@/bench/PasswordField";
+import { Samples, useTyped } from "@/bench/Samples";
 import { lengthOf } from "@/bench/Secret";
-import { TimeScale, TimesNote, Verdict } from "@/bench/Strength";
+import { Assumptions, TimeScale, TimesNote, Verdict } from "@/bench/Strength";
 import { handTyped, typedBefore } from "@/bench/visit";
 
 /**
@@ -18,8 +19,7 @@ import { handTyped, typedBefore } from "@/bench/visit";
  */
 export function Checker() {
   useLocale();
-  const [value, setValue] = useState(typedBefore);
-  const [reveal, setReveal] = useState(false);
+  const { value, reveal, setReveal, type, pick } = useTyped(typedBefore);
   const analysis = useMemo(() => analyzePassword(value), [value]);
 
   // Typed on the home page and handed over: from now on it lives here alone.
@@ -28,14 +28,15 @@ export function Checker() {
   return (
     <>
       <section className="mat" aria-label={t("Check a password")}>
-        <div className="mat-inner">
+        <div className="mat-inner check-ask">
           <PasswordField
             value={value}
-            onChange={setValue}
+            onChange={type}
             reveal={reveal}
             onReveal={setReveal}
             note={t("Up to {max} characters. Checking a password you already use is safe here, but never type one into a site you do not trust.", { max: MAX_ANALYSED_LENGTH })}
           />
+          <Samples value={value} onPick={pick} />
         </div>
         <CheckKey analysis={analysis} reveal={reveal} />
       </section>
@@ -51,6 +52,7 @@ export function Checker() {
               <div>
                 <TimeScale bits={analysis.bits} />
                 <TimesNote estimate />
+                <Assumptions />
               </div>
             </section>
             <div className="findings">

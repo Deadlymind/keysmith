@@ -14,18 +14,21 @@
   font-weight: 750;
   line-height: 1;
 }
-.room-head p {
-  display: flex;
+.pledge {
+  display: none;
   gap: 10px;
   color: var(--muted);
   font-size: 0.9375rem;
   line-height: 1.4;
 }
-.room-head svg {
+.room-head .pledge {
+  display: flex;
+}
+.pledge svg {
   flex: none;
   color: var(--brass-text);
 }
-.room-head code {
+.pledge code {
   font-family: var(--mono);
   font-size: 0.9em;
 }
@@ -438,6 +441,13 @@
 .spelled [data-kind="word"] span {
   max-width: 17em;
 }
+.spelled b i {
+  color: var(--bad);
+  font-style: normal;
+}
+.spelled b i[data-kind="digit"] {
+  color: var(--brass-text);
+}
 .bulk,
 .wifi {
   display: grid;
@@ -516,6 +526,21 @@
 }
 
 /* A password somebody brought along */
+.check-ask {
+  display: grid;
+  grid-template-columns: minmax(0, 760px) minmax(0, 1fr);
+  gap: 14px 48px;
+}
+.check-ask .samples {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  line-height: 1.55;
+}
+.check-ask .samples > div {
+  min-height: 60px;
+  align-items: center;
+}
 .checker {
   display: grid;
   gap: 44px;
@@ -668,6 +693,18 @@ body:has(.dock) .k-toasts {
     display: none;
   }
 }
+@media (max-width: 1100px) {
+  .check-ask {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .check-ask .samples {
+    display: flex;
+    align-items: center;
+  }
+  .check-ask .samples > div {
+    min-height: 0;
+  }
+}
 @media (max-width: 860px) {
   .band,
   .bulk,
@@ -683,6 +720,16 @@ body:has(.dock) .k-toasts {
 @media (max-width: 760px) {
   .room {
     --dock: 64px;
+  }
+  .room-head {
+    padding-block: 6px 12px;
+  }
+  .room-head .pledge {
+    display: none;
+  }
+  .wide > .pledge {
+    display: flex;
+    padding-block-start: 20px;
   }
   .panels {
     grid-template-columns: 1fr;
@@ -753,8 +800,8 @@ body:has(.dock) .k-toasts {
   }
   .dock-bar {
     flex-wrap: wrap;
-    gap: 0 2px;
-    padding-inline: 10px;
+    gap: 0;
+    padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
   }
   .dock-new span,
   .dock-word {
@@ -764,13 +811,17 @@ body:has(.dock) .k-toasts {
     overflow: hidden;
     clip-path: inset(50%);
   }
+  .dock-button {
+    padding-inline: 0;
+  }
   .dock-new {
-    padding-inline: 11px;
+    min-width: 52px;
+    margin-inline-end: 4px;
   }
   .dock-middle {
     order: -1;
     flex: 0 0 100%;
-    padding: 9px 6px 0;
+    padding: 2px 6px 7px;
   }
   .dock-middle:empty {
     display: none;
@@ -778,8 +829,15 @@ body:has(.dock) .k-toasts {
   .dock-secret {
     justify-content: space-between;
   }
+  /* Takes what is left of the row, or a row of its own where the word for it is long. */
   .dock .tag {
-    margin-inline-start: auto;
+    flex: 1 1 auto;
+    min-height: 48px;
+    margin-inline-start: 8px;
+    padding-inline: 1.9em 0.8em;
+  }
+  .dock .tag svg {
+    display: none;
   }
   body:has(.dock) .k-toasts {
     inset-block-end: 118px;

@@ -90,7 +90,7 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
       aria-valuetext={text}
       aria-orientation={hanging ? "vertical" : "horizontal"}
       data-hanging={hanging || undefined}
-      style={hanging ? { insetBlockStart: units(y + placeOf(value)) } : ({ insetInlineStart: percent(placeOf(value)), "--rise": units(height - y + half), "--bar": units(height - y - half) } as CSSProperties)}
+      style={hanging ? { insetBlockStart: units(y + placeOf(value)), insetInlineStart: units(x) } : ({ insetInlineStart: percent(placeOf(value)), "--rise": units(height - y + half), "--bar": units(height - y - half) } as CSSProperties)}
       onKeyDown={type}
       onPointerDown={(event) => {
         event.stopPropagation();

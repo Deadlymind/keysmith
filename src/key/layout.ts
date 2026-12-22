@@ -23,6 +23,9 @@ export const FRAMES = {
 /** Height of one word on a phone, where the key for a passphrase hangs down. */
 export const WORD_ROW = 42;
 
+/** Where the shaft of a hanging key is. The names of the ratings stand beside it. */
+const HANG = 88;
+
 /** On a phone nearly all of the room goes to the usual lengths. */
 const bendOf = ({ share }: Scale, size: Size) => (size === "wide" ? share : Math.min(0.9, share + 0.1)) * FRAMES[size].room;
 
@@ -97,8 +100,8 @@ export function layoutOf(size: Size, { shape, count, scale, longest }: Wanted): 
   if (words && !wide) {
     const start = 122;
     const room = count * WORD_ROW;
-    const font = Math.min(30, (frame.width - 176) / (Math.max(8, longest) * ADVANCE));
-    return { ...base, height: start + room + 34, x: 74, y: start, hanging: true, sides: 1, perSide: count, slot: WORD_ROW, pitch: WORD_ROW / 5, half: 9, deepest: 44, length: room, gap: 20, font, text: "standing" };
+    const font = Math.min(30, (frame.width - 190) / (Math.max(8, longest) * ADVANCE));
+    return { ...base, height: start + room + 34, x: HANG, y: start, hanging: true, sides: 1, perSide: count, slot: WORD_ROW, pitch: WORD_ROW / 5, half: 9, deepest: 44, length: room, gap: 20, font, text: "standing" };
   }
 
   const twoSided = words || (wide ? count > 36 : shape !== "locker" || count > 12);

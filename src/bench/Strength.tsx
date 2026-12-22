@@ -1,6 +1,7 @@
 "use client";
 
-import { bitUnit, crackEstimates, formatBits, LOG10_AGE_OF_UNIVERSE_SECONDS, rateBits } from "@/engine/strength";
+import type { CSSProperties } from "react";
+import { bitUnit, crackEstimates, formatBits, LOG10_AGE_OF_UNIVERSE_SECONDS, rateBits, SCENARIOS } from "@/engine/strength";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 
@@ -33,59 +34,98 @@ export function Verdict({ bits, estimate, as: Heading = "h2" }: { bits: number; 
 /** How long three kinds of attacker need on average, with what is assumed about each of them. */
 export function Attackers({ bits }: { bits: number }) {
   const lang = useLocale();
+  const estimates = crackEstimates(bits, lang);
   return (
-    <dl className="attackers">
-      {crackEstimates(bits, lang).map(({ scenario, text, log10Seconds }) => (
-        <div key={scenario.id}>
-          <dt>{t(scenario.label)}</dt>
-          <dd className="attackers-time" data-testid={`crack-${scenario.id}`}>
-            {text}
-          </dd>
-          <dd className="attackers-rate">{t(scenario.rate)}</dd>
-          <dd className="hint">{log10Seconds > LOG10_AGE_OF_UNIVERSE_SECONDS ? t("longer than the age of the universe") : t(scenario.assumption)}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      <dl className="attackers">
+        {estimates.map(({ scenario, text }) => (
+          <div key={scenario.id}>
+            <dt>{t(scenario.label)}</dt>
+            <dd className="attackers-time" data-testid={`crack-${scenario.id}`}>
+              {text}
+            </dd>
+            <dd className="attackers-rate">{t(scenario.rate)}</dd>
+            <dd className="hint">{t(scenario.assumption)}</dd>
+          </div>
+        ))}
+      </dl>
+      {estimates.some(({ log10Seconds }) => log10Seconds > LOG10_AGE_OF_UNIVERSE_SECONDS) ? <p className="attackers-compare">For comparison: the universe is about 13.8 billion years old.</p> : null}
+    </>
   );
 }
 
 const YEAR = Math.log10(31_557_600);
-/** From one second to far beyond the last star, in powers of ten seconds. */
+/** Beyond the last star, in powers of ten seconds. */
 const END = 48;
-const LANDMARKS: { at: number; name: string; small?: boolean }[] = [
-  { at: Math.log10(3600), name: "an hour" },
-  { at: YEAR, name: "a year", small: true },
-  { at: YEAR + 3, name: "a thousand years" },
-  { at: LOG10_AGE_OF_UNIVERSE_SECONDS, name: "age of the universe" },
-];
-const place = (power: number) => `${(Math.min(END, Math.max(0.4, power)) / END) * 100}%`;
+/** The share of the scale up to the age of the universe. */
+const KNOWN = 0.66;
+/**
+ * Where a time lies on the scale. Up to the age of the universe every step to the right is ten
+ * times as long. Whatever takes longer than that is only a matter of curiosity: it shares the rest.
+ */
+function shareOf(power: number): number {
+  const age = LOG10_AGE_OF_UNIVERSE_SECONDS;
+  const at = Math.min(END, Math.max(0.35, power));
+  return at <= age ? (at / age) * KNOWN : KNOWN + ((at - age) / (END - age)) * (1 - KNOWN);
+}
+const percent = (share: number) => `${(share * 100).toFixed(2)}%`;
 
-/** The same times as stretches on one scale. Every step to the right is ten times as long. */
+const LANDMARKS: { at: number; name: string; /** Left out where there is little room. */ minor?: boolean }[] = [
+  { at: shareOf(Math.log10(3600)), name: "an hour", minor: true },
+  { at: shareOf(YEAR), name: "a year" },
+  { at: shareOf(YEAR + 3), name: "a thousand years", minor: true },
+  { at: KNOWN, name: "age of the universe" },
+];
+/** A name has the room up to the next landmark that is shown. */
+const roomAt = (index: number, onlyMajor: boolean) => (LANDMARKS.slice(index + 1).find((mark) => !onlyMajor || !mark.minor)?.at ?? 1) - LANDMARKS[index].at;
+
+/** The same times as stretches on one scale. */
 export function TimeScale({ bits }: { bits: number }) {
   const lang = useLocale();
   return (
     <div className="times">
-      <div className="times-marks" aria-hidden="true">
-        {LANDMARKS.map(({ at, name, small }) => (
-          <span key={name} style={{ insetInlineStart: place(at) }} data-small={small || undefined}>
-            {t(name)}
-          </span>
-        ))}
-      </div>
       <dl>
         {crackEstimates(bits, lang).map(({ scenario, text, log10Seconds }) => (
-          <div key={scenario.id} title={t(scenario.assumption)}>
+          <div key={scenario.id}>
             <dt>
               <strong>{t(scenario.label)}</strong> <span>{t(scenario.rate)}</span>
             </dt>
             <dd data-testid={`crack-${scenario.id}`}>{text}</dd>
             <dd className="times-bar" aria-hidden="true">
-              <i style={{ inlineSize: place(log10Seconds) }} />
+              <i style={{ inlineSize: percent(shareOf(log10Seconds)) }} />
+              {LANDMARKS.map(({ at, minor }) => (
+                <b key={at} data-minor={minor || undefined} style={{ insetInlineStart: percent(at) }} />
+              ))}
             </dd>
           </div>
         ))}
       </dl>
+      <div className="times-marks" aria-hidden="true">
+        {LANDMARKS.map(({ at, name, minor }, index) => (
+          <span key={name} data-minor={minor || undefined} style={{ insetInlineStart: percent(at), "--room": percent(roomAt(index, false)), "--wide-room": percent(roomAt(index, true)) } as CSSProperties}>
+            {t(name)}
+          </span>
+        ))}
+      </div>
     </div>
+  );
+}
+
+/** Who the three attackers are. */
+export function Assumptions() {
+  useLocale();
+  return (
+    <details className="working">
+      <summary>What is assumed about the attackers</summary>
+      <dl>
+        {SCENARIOS.map((scenario) => (
+          <div key={scenario.id}>
+            <dt>{t(scenario.label)}</dt>
+            <dd>{t(scenario.assumption)}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
   );
 }
 

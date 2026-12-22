@@ -2,14 +2,12 @@
 
 import { Check, Copy, Eye, EyeOff, RotateCw } from "lucide-react";
 import Link from "next/link";
-import { type RefObject, useEffect, useRef } from "react";
 import { DEFAULT_SETTINGS, type Mode, planFor, type Settings } from "@/engine/settings";
 import { t } from "@/i18n";
 import { useCommands } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { BenchKey } from "@/bench/BenchKey";
 import { ClipboardBar } from "@/bench/ClipboardBar";
-import type { Work } from "@/bench/cut";
 import { Rack } from "@/bench/Rack";
 import { Attackers, Verdict } from "@/bench/Strength";
 import { useAlive } from "@/bench/useAlive";
@@ -25,15 +23,12 @@ function begin(stored: Settings): Settings {
   return planFor(wanted, "en")?.ok ? wanted : DEFAULT_SETTINGS;
 }
 
-function Desk({ alive, workRef }: { alive: boolean; workRef: RefObject<Work | null> }) {
+function Desk({ alive }: { alive: boolean }) {
   useLocale();
   const bench = useBench({ alive, keep: false, begin });
   const { settings, plan, habits, work, copied } = bench;
   const { reveal } = habits;
   const show = reveal ? t("Hide the password") : t("Show the password");
-  useEffect(() => {
-    workRef.current = alive ? work : null;
-  }, [workRef, alive, work]);
   useCommands([
     { id: "new", title: "New key", group: "Key", keys: ["r", "mod+enter"], run: bench.again, also: "generate regenerate" },
     { id: "copy", title: "Copy", group: "Key", keys: "c", run: bench.copy },
@@ -66,6 +61,9 @@ function Desk({ alive, workRef }: { alive: boolean; workRef: RefObject<Work | nu
           <button type="button" className="btn desk-eye" aria-label={show} title={show} onClick={() => bench.setHabits({ reveal: !reveal })}>
             {reveal ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
           </button>
+          <Link href="/generator/" className="tag" onClick={() => alive && handOver(work)}>
+            Open in the generator
+          </Link>
         </div>
         <ClipboardBar />
       </div>
@@ -85,25 +83,13 @@ function Desk({ alive, workRef }: { alive: boolean; workRef: RefObject<Work | nu
 /** The first screen: a key on the bench that is cut anew with every change. */
 export function Hero() {
   const alive = useAlive();
-  const latest = useRef<Work | null>(null);
   return (
     <>
       <div className="wide hero">
         <h1>Passwords cut to order</h1>
-        <div>
-          <p>Keysmith makes passwords in your browser and cuts each one into a key. The stronger the password, the more there is to cut.</p>
-          <Link
-            href="/generator/"
-            className="tag"
-            onClick={() => {
-              if (latest.current) handOver(latest.current);
-            }}
-          >
-            Open this key in the generator
-          </Link>
-        </div>
+        <p>Keysmith makes passwords in your browser and cuts each one into a key. The stronger the password, the more there is to cut.</p>
       </div>
-      <Desk key={alive ? "alive" : "delivered"} alive={alive} workRef={latest} />
+      <Desk key={alive ? "alive" : "delivered"} alive={alive} />
     </>
   );
 }

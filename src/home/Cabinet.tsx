@@ -36,7 +36,17 @@ function EnvSheet({ alive }: { alive: boolean }) {
   const [pieces, setPieces] = useState(() => (alive ? draw() : null));
   return (
     <figure className="cabinet-env">
-      <figcaption translate="no">.env</figcaption>
+      <figcaption>
+        <span translate="no">.env</span>
+        <button type="button" className="btn small" onClick={() => setPieces(draw())}>
+          <RotateCw size={16} aria-hidden="true" />
+          <span>New values</span>
+        </button>
+        <button type="button" className="btn small" onClick={() => pieces && void copySecret(`${textOf(pieces)}\n`, loadSettings().clipboardClearSeconds)}>
+          <Copy size={16} aria-hidden="true" />
+          <span>Copy</span>
+        </button>
+      </figcaption>
       <pre dir="ltr" translate="no" data-user-content="" tabIndex={0} aria-label={t("Example of a file with secrets")}>
         {pieces
           ? pieces.map((piece, index) => (piece.kind === "fixed" ? <b key={index}>{piece.text}</b> : <span key={index}>{piece.text}</span>))
@@ -48,19 +58,9 @@ function EnvSheet({ alive }: { alive: boolean }) {
             ))}
       </pre>
       <p>Fill a whole file of secrets in one go. You name the lines and choose what goes into each.</p>
-      <div className="row">
-        <Link href="/generator/?make=env" className="tag">
-          Make your own .env file
-        </Link>
-        <button type="button" className="btn" onClick={() => setPieces(draw())}>
-          <RotateCw size={19} aria-hidden="true" />
-          <span>New values</span>
-        </button>
-        <button type="button" className="btn" onClick={() => pieces && void copySecret(`${textOf(pieces)}\n`, loadSettings().clipboardClearSeconds)}>
-          <Copy size={19} aria-hidden="true" />
-          <span>Copy</span>
-        </button>
-      </div>
+      <Link href="/generator/?make=env" className="tag">
+        Make your own .env file
+      </Link>
     </figure>
   );
 }

@@ -41,13 +41,20 @@ export function useCutting(hostRef: RefObject<HTMLDivElement | null>, layout: La
         letter.style.translate = `0 ${(lift(index) * unit).toFixed(2)}px`;
       });
     };
+    // Also what a movement that was interrupted, perhaps on a key of another shape, has left behind.
+    const tidy = () => {
+      cutter?.setAttribute("visibility", "hidden");
+      for (const letter of letters) {
+        letter.removeAttribute("data-late");
+        letter.style.translate = "";
+      }
+    };
     const settle = () => {
       shown.current = cuts;
       paint(cuts);
-      cutter?.setAttribute("visibility", "hidden");
-      for (const letter of letters) letter.removeAttribute("data-late");
-      if (standing) for (const letter of letters) letter.style.translate = "";
+      tidy();
     };
+    tidy();
 
     // Hidden by the other size, nothing to cut, or somebody who asked for less movement.
     if (element.offsetParent === null || cuts.length === 0 || shape === "dimple" || matchMedia("(prefers-reduced-motion: reduce)").matches) {

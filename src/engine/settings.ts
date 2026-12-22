@@ -8,6 +8,7 @@ import type { Plan } from "./plan";
 import { planPronounceable, type LetterCase, type PronounceableOptions } from "./pronounceable";
 import { NO_LIMIT } from "./rules";
 import { cleanPrefix, ENCODINGS, ENV_KINDS, MAX_ENV_LINES, planBytes, planEnv, planToken, planUuid, type BytesOptions, type EnvLine, type TokenOptions, type UuidVersion } from "./secrets";
+import { STORAGE_KEY } from "./storage";
 
 export type Mode = "password" | "passphrase" | "pin" | "pronounceable" | "pattern" | "secret";
 export const MODES: readonly Mode[] = ["password", "passphrase", "pin", "pronounceable", "pattern", "secret"];
@@ -83,8 +84,6 @@ export const DEFAULT_SETTINGS: Settings = {
   reveal: true,
   bulkCount: 10,
 };
-
-export const STORAGE_KEY = "keysmith:settings:v1";
 
 function int(value: unknown, min: number, max: number, fallback: number): number {
   const n = typeof value === "number" ? value : Number.NaN;
@@ -214,14 +213,6 @@ export function saveSettings(settings: Settings): boolean {
     return true;
   } catch {
     return false;
-  }
-}
-
-export function clearSettings(): void {
-  try {
-    window.localStorage.removeItem(STORAGE_KEY);
-  } catch {
-    // Nothing to clear.
   }
 }
 

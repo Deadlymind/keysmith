@@ -70,6 +70,9 @@
   --k-on-accent: #1d1503;
 }
 
+html:is(:lang(ru), :lang(uk)) {
+  --display: var(--font-cyrillic), Rockwell, Georgia, serif;
+}
 /* Rokkitt has no East Asian letters, and their serif faces are too thin for headings. */
 html:is(:lang(ja), :lang(ko), :lang(zh)) {
   --display: var(--font-rokkitt), system-ui, sans-serif;
@@ -288,10 +291,11 @@ legend {
   inset: 0;
   background: var(--brass);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
-  mask: radial-gradient(circle at 21px 50%, transparent 4.5px, #000 5px);
+  mask: radial-gradient(circle at 21px var(--hole, 50%), transparent 5px, #000 5.75px);
   transition: translate 120ms ease-out;
 }
 .tag::after {
+  --hole: calc(50% - 4px);
   z-index: -2;
   background: var(--brass-dark);
   translate: 0 4px;

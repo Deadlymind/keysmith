@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { clearSettings, STORAGE_KEY } from "@/engine/settings";
+import { clearSettings, STORAGE_KEY } from "@/engine/storage";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { useLocale } from "@/use-locale";

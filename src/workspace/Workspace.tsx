@@ -1,11 +1,9 @@
 "use client";
 
-import { ShieldCheck } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type MouseEvent, Suspense, useEffect } from "react";
 import { loadSettings, MODES, saveSettings, type Mode } from "@/engine/settings";
-import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Rack } from "@/bench/Rack";
 import { Loupe } from "@/bench/Silhouette";
@@ -14,6 +12,7 @@ import { useBench } from "@/bench/useBench";
 import { asked } from "./asked";
 import { Checker } from "./Checker";
 import { Generator } from "./Generator";
+import { Pledge } from "./Pledge";
 import "./workspace.css";
 
 function Room({ alive, checking, make }: { alive: boolean; checking: boolean; make: string | null }) {
@@ -21,7 +20,6 @@ function Room({ alive, checking, make }: { alive: boolean; checking: boolean; ma
   const bench = useBench({ alive, keep: true, begin: (stored) => asked(stored, make) });
   const router = useRouter();
   const pathname = usePathname();
-  const [before, after = ""] = t("Keysmith uses {api} in your browser. Your passwords are never sent or saved.").split("{api}");
 
   // The wish in the address has been granted. Without it a reload keeps what was chosen since.
   useEffect(() => {
@@ -48,14 +46,7 @@ function Room({ alive, checking, make }: { alive: boolean; checking: boolean; ma
     <div className="room">
       <div className="wide room-head">
         <h1>{checking ? "Check a password" : "Password generator"}</h1>
-        <p translate="no">
-          <ShieldCheck size={20} aria-hidden="true" />
-          <span>
-            {before}
-            <code dir="ltr">crypto.getRandomValues</code>
-            {after}
-          </span>
-        </p>
+        <Pledge />
       </div>
       <div className="mat-rail">
         <Rack modes={MODES} mode={checking ? null : bench.settings.mode} onChange={choose}>

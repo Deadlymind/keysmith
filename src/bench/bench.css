@@ -85,7 +85,7 @@
   fill: var(--mat);
 }
 .hook-name {
-  max-width: 8.5em;
+  max-width: 9.5em;
 }
 .hook:is(:has(input:checked), [aria-current]) {
   background: var(--mat-low);
@@ -149,6 +149,7 @@
 .verdict {
   display: grid;
   gap: 10px;
+  align-content: start;
   justify-items: start;
 }
 .verdict-word {
@@ -205,6 +206,14 @@
 .attackers-rate {
   font-weight: 600;
 }
+.attackers .hint {
+  margin-block-start: 6px;
+}
+.attackers-compare {
+  margin-block-start: 26px;
+  padding-block-start: 14px;
+  border-block-start: 1px solid var(--line);
+}
 @media (max-width: 760px) {
   .attackers {
     grid-template-columns: 1fr;
@@ -224,37 +233,33 @@
 
 /* The same times on one scale */
 .times {
-  position: relative;
+  container-type: inline-size;
 }
 .times-marks {
   position: relative;
-  height: 2.6em;
+  height: 2.7em;
   color: var(--muted);
   font-size: 0.875rem;
   line-height: 1.2;
 }
+/* The names hang from the lines in the last bar. */
 .times-marks span {
   position: absolute;
-  inset-block-end: 6px;
-  width: 9em;
-  padding-inline-start: 6px;
-}
-.times-marks span::before {
-  content: "";
-  position: absolute;
   inset-block-start: 0;
-  inset-inline-start: 0;
-  height: 2.2em;
+  width: var(--room);
+  padding: 6px 6px 0;
   border-inline-start: 1.5px solid var(--edge);
+  text-wrap: balance;
 }
 .times dl {
   display: grid;
-  gap: 14px;
+  gap: 16px;
 }
 .times dl > div {
   display: grid;
   grid-template-columns: 1fr auto;
   gap: 2px 20px;
+  align-items: baseline;
 }
 .times dt span {
   color: var(--muted);
@@ -264,6 +269,7 @@
   text-align: end;
 }
 .times-bar {
+  position: relative;
   grid-column: 1 / -1;
   height: 14px;
   background: linear-gradient(var(--line), var(--line)) center / 100% 1.5px no-repeat;
@@ -276,8 +282,36 @@
   border-end-end-radius: 7px;
   transition: inline-size 220ms ease-out;
 }
+.times-bar b {
+  position: absolute;
+  inset-block: 0;
+  width: 1.5px;
+  background: var(--edge);
+}
 .dark .times-bar i {
   background: var(--brass);
+}
+.dark .times-bar b {
+  background: color-mix(in srgb, var(--panel) 45%, var(--brass));
+}
+@container (max-width: 520px) {
+  .times-marks span {
+    width: var(--wide-room);
+  }
+  .times [data-minor] {
+    display: none;
+  }
+  .times dl > div {
+    grid-template-columns: 1fr;
+  }
+  .times dt span {
+    display: block;
+    font-size: 0.9375rem;
+  }
+  .times dd:not(.times-bar) {
+    margin-block-end: 4px;
+    text-align: start;
+  }
 }
 .working {
   margin-block-start: 14px;
@@ -289,10 +323,19 @@
   text-decoration: underline;
   text-underline-offset: 0.22em;
 }
-.working ul {
+.working + .working {
+  margin-block-start: 4px;
+}
+.working :is(ul, dl) {
   display: grid;
   gap: 6px;
-  margin-block-start: 8px;
+  margin-block: 8px 10px;
+}
+.working dt {
+  font-weight: 600;
+}
+.working dd {
+  max-width: 68ch;
 }
 .working li,
 .dashes li,
@@ -390,6 +433,17 @@
   color: var(--steel);
   font-size: 0.9375rem;
   line-height: 1.45;
+}
+.samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+.samples > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .parts {
   margin-block-start: 14px;

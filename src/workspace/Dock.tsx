@@ -43,7 +43,8 @@ export function Dock({ bench, bits, away, reason, onSave }: { bench: Bench; bits
               {reason}
             </p>
           ) : away && line ? (
-            <a href="#bench" className="dock-secret" aria-label={t("Back to the key")}>
+            <a href="#bench" className="dock-secret">
+              <span className="aloud">Back to the key</span>
               <Secret text={line} reveal={reveal} />
               <span className="dock-rating" translate="no">
                 {t(rateBits(bits).label)}, {formatBits(bits, lang)} {bitUnit(bits, lang)}

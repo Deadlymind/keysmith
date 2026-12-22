@@ -65,6 +65,8 @@ describe("the bench", () => {
           const { width, height, x, y, half, gap, font, sides, slot, perSide, length } = layout;
           if (layout.hanging) {
             expect(y + perSide * slot).toBeLessThan(height);
+            // The longest word ends before the edge of the screen.
+            expect(x + half + gap + layout.deepest + 9 * font * 0.6).toBeLessThan(width);
             continue;
           }
           expect(x + length + (shape === "lever" ? 1.9 * half : tipOf(half))).toBeLessThan(width);

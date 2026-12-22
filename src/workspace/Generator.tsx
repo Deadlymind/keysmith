@@ -8,13 +8,14 @@ import { useLocale } from "@/use-locale";
 import { BenchKey } from "@/bench/BenchKey";
 import { type Option, Select } from "@/bench/controls";
 import { nameOf, rollsNeeded, usesDice } from "@/bench/cut";
-import { TimeScale, TimesNote, Verdict, Working } from "@/bench/Strength";
+import { Assumptions, TimeScale, TimesNote, Verdict, Working } from "@/bench/Strength";
 import type { Bench } from "@/bench/useBench";
 import { Dice } from "./Dice";
 import { Dock } from "./Dock";
 import { Drawers } from "./Drawers";
 import { EnvFile, PairFiles } from "./Files";
 import { PasswordSettings } from "./PasswordSettings";
+import { Pledge } from "./Pledge";
 import { saveSecret, stamp } from "./save";
 import { SecretSettings } from "./SecretSettings";
 import { SiteRulesPanel } from "./SiteRulesPanel";
@@ -116,6 +117,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
         ) : null}
       </section>
       <div className="wide">
+        <Pledge />
         <div className="panels" data-mode={settings.mode}>
           <Panels settings={settings} onChange={bench.change} />
         </div>
@@ -133,6 +135,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
                 <TimeScale bits={bits} />
                 <TimesNote />
                 <Working bits={bits} explain={plan?.ok ? plan.explain : plan === null ? [t("Finding the private key takes about as many steps as guessing 128 random bits.")] : []} />
+                <Assumptions />
               </div>
             </>
           ) : (

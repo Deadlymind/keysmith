@@ -15,7 +15,7 @@ const stored = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries
 const stop = (page: Page) => page.getByRole("slider");
 const dock = (page: Page) => page.locator(".dock");
 /** A kind of key on the rail. The radio itself is invisible, its label is not. */
-const take = (page: Page, name: string) => page.locator(".hook").filter({ hasText: name }).click();
+const take = (page: Page, name: string) => page.locator(".hook").filter({ hasText: new RegExp(`^${name}$`) }).click();
 const contents = async (download: Download) => readFileSync(await download.path(), "utf8");
 
 async function open(page: Page, address = "/generator/") {
@@ -107,7 +107,7 @@ test("makes secrets that other programs accept", async ({ page }) => {
   const env = await saving(page, () => dock(page).getByRole("button", { name: /^Save/ }).click());
   expect(env.suggestedFilename()).toBe("secrets.env");
   const lines = parseEnv(await contents(env));
-  expect(Object.keys(lines)).toEqual(["SESSION_SECRET", "DATABASE_PASSWORD", "API_TOKEN"]);
+  expect(Object.keys(lines).sort()).toEqual(["API_TOKEN", "DATABASE_PASSWORD", "SESSION_SECRET"]);
   expect(lines.SESSION_SECRET).toMatch(/^[0-9a-f]{64}$/);
   expect(await stored(page)).not.toContain(lines.SESSION_SECRET);
 
@@ -136,20 +136,25 @@ test("makes secrets that other programs accept", async ({ page }) => {
   }
 });
 
-test("shows every kind of key", async ({ page }) => {
-  await open(page);
-  for (const [name, pattern] of [
-    ["Passphrase", /^[a-z-]+(-[a-z-]+){5,}$/],
-    ["PIN", /^\d{6}$/],
-    ["Pronounceable", /^[A-Z][a-z]{13}\d\d$/],
-    ["Pattern", /^[A-Z][a-z]{2}-\d{3}-[^\w\s]{2}-/],
-  ] as const) {
+for (const [name, pattern] of [
+  ["Passphrase", /^[a-z-]+(-[a-z-]+){5,}$/],
+  ["PIN", /^\d{6}$/],
+  ["Pronounceable", /^[A-Z][a-z]{13}\d\d$/],
+  ["Pattern", /^[A-Z][a-z]{2}-\d{3}-[^\w\s]{2}-/],
+] as const) {
+  test(`shows a key of the kind ${name}`, async ({ page }) => {
+    await open(page);
     await take(page, name);
     await expect.poll(() => secretOf(page)).toMatch(pattern);
     await settle(page, 400);
     await shoot(page, `generator-${name.toLowerCase()}`);
     expect(await serious(page), name).toEqual([]);
-  }
+  });
+}
+
+test("explains a pattern that leaves nothing to chance", async ({ page }) => {
+  await open(page);
+  await take(page, "Pattern");
   await page.getByLabel("One sign for every place").fill("---");
   await expect(page.getByRole("alert").first()).toContainText("Nothing in this pattern is left to chance");
   await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
@@ -163,6 +168,7 @@ test("looks up words for real dice", async ({ page }) => {
   expect(await secretOf(page)).toBe("abacus-zoom");
   await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
   await page.getByRole("button", { name: "3", exact: true }).click();
+  await settle(page, 400);
   await shoot(page, "generator-dice");
   for (let roll = 0; roll < 19; roll += 1) await page.getByRole("button", { name: "3", exact: true }).click();
   await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeEnabled();
@@ -249,7 +255,7 @@ test("works by keyboard from the home page to the generator", async ({ page }) =
   const text = await secretOf(page);
   expect(text).toHaveLength(count);
   await shoot(page, "home-short");
-  const link = page.getByRole("link", { name: "Open this key in the generator" });
+  const link = page.getByRole("link", { name: "Open in the generator" });
   await link.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/generator\//);
@@ -257,8 +263,31 @@ test("works by keyboard from the home page to the generator", async ({ page }) =
   expect(await secretOf(page)).toBe(text);
 });
 
+test("draws the longest and the shortest key", async ({ page }) => {
+  await open(page);
+  const field = page.getByRole("spinbutton", { name: "Length" });
+  await field.fill("64");
+  await expect.poll(async () => (await secretOf(page)).length).toBe(64);
+  await settle(page, 400);
+  await shoot(page, "generator-64");
+  await stop(page).press("End");
+  await expect.poll(async () => (await secretOf(page)).length).toBe(128);
+  await settle(page, 400);
+  await shoot(page, "generator-128");
+  await stop(page).press("Home");
+  await expect.poll(async () => (await secretOf(page)).length).toBe(4);
+  await settle(page, 400);
+  await shoot(page, "generator-4");
+  await page.locator(".band").scrollIntoViewIfNeeded();
+  await page.mouse.wheel(0, 160);
+  await page.getByText("What is assumed about the attackers").click();
+  await settle(page, 300);
+  await shoot(page, "generator-strength");
+});
+
 test("cuts to length by dragging", async ({ page }) => {
   await open(page, "/");
+  await stop(page).scrollIntoViewIfNeeded();
   const box = await stop(page).locator(".stop-tag").boundingBox();
   if (!box) throw new Error("no stop");
   const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
@@ -323,6 +352,9 @@ test.describe("on a phone", () => {
     await page.getByRole("button", { name: "Keep it" }).tap();
     await dock(page).getByRole("button", { name: "Undo" }).tap();
     await expect(page.getByRole("slider")).toHaveAttribute("aria-valuenow", "20");
+    const file = await saving(page, () => dock(page).getByRole("button", { name: /^Save/ }).tap());
+    expect(await contents(file)).toBe(`${await secretOf(page)}\n`);
+
     await page.locator(".panels").scrollIntoViewIfNeeded();
     await page.mouse.wheel(0, 700);
     await settle(page, 500);
@@ -355,6 +387,14 @@ test.describe("on a phone", () => {
       expect(await overflow(page), address).toEqual([]);
     }
   });
+});
+
+test("says so when a page does not exist", async ({ page }) => {
+  await page.goto("/no-such-key/");
+  await settle(page);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await shoot(page, "not-found");
+  expect(await serious(page)).toEqual([]);
 });
 
 test("fits a small laptop", async ({ page }) => {
