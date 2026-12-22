@@ -72,6 +72,8 @@ export interface Layout {
   font: number;
   /** Characters stand on their cuts, or the text is a block above the key. */
   text: "standing" | "block";
+  /** Where the bar of the stop begins: below the key, or below the characters under it. */
+  floor: number;
 }
 
 /** Width of a character of the typeface for secrets, as a share of its size. */
@@ -95,13 +97,13 @@ export function layoutOf(size: Size, { shape, count, scale, longest }: Wanted): 
 
   if (shape === "dimple") {
     const half = wide ? 60 : 30;
-    return { ...base, height: wide ? 260 : 112, y: wide ? 126 : 54, hanging: false, sides: 1, perSide: count, slot: 0, pitch: 0, half, deepest: 0, length, gap: 0, font: 0, text: "block" };
+    return { ...base, height: wide ? 260 : 112, y: wide ? 126 : 54, hanging: false, sides: 1, perSide: count, slot: 0, pitch: 0, half, deepest: 0, length, gap: 0, font: 0, text: "block", floor: wide ? 186 : 84 };
   }
   if (words && !wide) {
     const start = 122;
     const room = count * WORD_ROW;
     const font = Math.min(30, (frame.width - 190) / (Math.max(8, longest) * ADVANCE));
-    return { ...base, height: start + room + 34, x: HANG, y: start, hanging: true, sides: 1, perSide: count, slot: WORD_ROW, pitch: WORD_ROW / 5, half: 9, deepest: 44, length: room, gap: 20, font, text: "standing" };
+    return { ...base, height: start + room + 34, x: HANG, y: start, hanging: true, sides: 1, perSide: count, slot: WORD_ROW, pitch: WORD_ROW / 5, half: 9, deepest: 44, length: room, gap: 20, font, text: "standing", floor: start };
   }
 
   const twoSided = words || (wide ? count > 36 : shape !== "locker" || count > 12);
@@ -110,7 +112,7 @@ export function layoutOf(size: Size, { shape, count, scale, longest }: Wanted): 
   const slot = length / perSide;
   if (words) {
     const font = Math.min(58, (slot * 0.94) / (Math.max(8, longest) * ADVANCE));
-    return { ...base, height: frame.height, y: 183, hanging: false, sides, perSide, slot, pitch: slot / 5, half: 17, deepest: 60, length, gap: 28, font, text: "standing" };
+    return { ...base, height: frame.height, y: 183, hanging: false, sides, perSide, slot, pitch: slot / 5, half: 17, deepest: 60, length, gap: 28, font, text: "standing", floor: 200 };
   }
   const roomy = shape === "locker" ? 0.8 : 0.6;
   const font = Math.min(wide ? (sides === 2 ? 62 : 88) : 46, slot / Math.max(roomy, ADVANCE));
@@ -119,5 +121,7 @@ export function layoutOf(size: Size, { shape, count, scale, longest }: Wanted): 
   const deepest = (sides === 2 ? half * 0.8 : half * 1.26) * Math.max(0.45, tight);
   const gap = wide ? (sides === 2 ? 28 : 46) : sides === 2 ? 17 : 24;
   const y = wide ? (sides === 2 ? 183 : 226) : sides === 2 ? 95 : 122;
-  return { ...base, height: frame.height, y, hanging: false, sides, perSide, slot, pitch: slot, half, deepest, length, gap, font, text: font >= 14 ? "standing" : "block" };
+  const text = font >= 14 ? "standing" : "block";
+  const floor = y + half + (sides === 2 && text === "standing" ? gap + font * 0.95 : 0);
+  return { ...base, height: frame.height, y, hanging: false, sides, perSide, slot, pitch: slot, half, deepest, length, gap, font, text, floor };
 }

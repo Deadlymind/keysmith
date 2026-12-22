@@ -74,7 +74,12 @@ describe("the bench", () => {
           expect(perSide * sides).toBeGreaterThanOrEqual(count);
           const reach = half + gap + font * (shape === "lever" ? 1 : 0.95) + (shape === "lever" ? layout.deepest : 0);
           expect(y - reach, `${shape} ${size} ${count}`).toBeGreaterThanOrEqual(0);
-          if (sides === 2) expect(y + reach, `${shape} ${size} ${count}`).toBeLessThanOrEqual(height);
+          if (sides === 2) {
+            expect(y + reach, `${shape} ${size} ${count}`).toBeLessThanOrEqual(height);
+            // The bar of the stop begins below the characters and does not run through the last one.
+            if (shape !== "lever") expect(layout.floor, `${shape} ${size} ${count}`).toBeGreaterThan(y + reach - 0.01);
+          }
+          expect(layout.floor).toBeLessThan(height);
           // A character is never wider than its place.
           if (shape !== "lever") expect(font * 0.6).toBeLessThanOrEqual(slot + 0.001);
         }

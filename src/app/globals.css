@@ -79,6 +79,7 @@ html:is(:lang(ja), :lang(ko), :lang(zh)) {
 }
 /* Everything that lies on petrol brings its colours along, in both themes. */
 :is(.mat, .mat-rail, .desk, .dock, .bottom) {
+  color-scheme: dark;
   --ink: var(--pale);
   --muted: var(--steel);
   --line: var(--mat-line);
@@ -466,6 +467,12 @@ select {
   width: 5.5rem;
   font-variant-numeric: tabular-nums;
   text-align: start;
+}
+
+sup {
+  font-size: 0.65em;
+  line-height: 0;
+  vertical-align: 0.55em;
 }
 
 /* A switch is a sliding bolt. Home on the right means it is locked in. */

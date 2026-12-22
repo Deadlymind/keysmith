@@ -73,7 +73,9 @@ function Drawing({ size, shape, units: list, dimples, count, reveal, stamp, slid
   const { width, height, x, y, half, length, hanging, bow, sides, text } = layout;
   const turn = hanging ? " rotate(90)" : "";
   const k = size === "wide" ? 1 : 0.5;
-  const plate = stampOf(shape, bow);
+  // On a phone the bow reaches beyond the edge of the screen. Its hole and its number stay inside.
+  const inwards = size === "slim" && !hanging ? 0.28 : 0;
+  const plate = stampOf(shape, bow).x + inwards * 0.2 * bow;
   const number = bow * (words ? 0.23 : 0.29) * (stamp && stamp.value.length > 3 ? 0.8 : 1);
   const grooveY = sides === 2 ? 0 : half * 0.52;
   const face = `translate(${x} ${y})${turn}`;
@@ -102,7 +104,7 @@ function Drawing({ size, shape, units: list, dimples, count, reveal, stamp, slid
           <use href={`#${id}`} className="key-edge" transform={`translate(${x + 3 * k} ${y - 7 * k})${turn}`} />
           <use href={`#${id}`} className="key-face" transform={face} />
           <g transform={face}>
-            <path d={holesOf(shape, bow)} className="key-hole" />
+            <path d={holesOf(shape, bow, inwards)} className="key-hole" />
             {shape === "dimple"
               ? dimplesOf(cuts, length, half).map((dimple, index) => (
                   <g key={index}>
@@ -125,7 +127,7 @@ function Drawing({ size, shape, units: list, dimples, count, reveal, stamp, slid
             </g>
           </g>
           {stamp ? (
-            <g transform={hanging ? `translate(${x} ${y + plate.x})` : `translate(${x + plate.x} ${y})`} className="key-stamp">
+            <g transform={hanging ? `translate(${x} ${y + plate})` : `translate(${x + plate} ${y})`} className="key-stamp">
               <text y={number * 0.16} fontSize={number}>
                 {stamp.value}
               </text>

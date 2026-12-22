@@ -18,6 +18,16 @@ const dock = (page: Page) => page.locator(".dock");
 const take = (page: Page, name: string) => page.locator(".hook").filter({ hasText: new RegExp(`^${name}$`) }).click();
 const contents = async (download: Download) => readFileSync(await download.path(), "utf8");
 
+/** Closes the messages and goes back up, for a picture of the bench itself. */
+async function clear(page: Page) {
+  await page.evaluate(() => {
+    for (const button of document.querySelectorAll<HTMLElement>(".k-toast button")) button.click();
+    scrollTo({ top: 0, behavior: "instant" });
+  });
+  await expect(page.locator(".k-toast")).toHaveCount(0);
+  await settle(page, 400);
+}
+
 async function open(page: Page, address = "/generator/") {
   await page.goto(address);
   await settle(page);
@@ -57,6 +67,7 @@ test("cuts a key, changes it, takes it back, saves it and keeps only the setting
   await expect(page.locator(".k-toast")).toContainText("Copied to clipboard");
   expect(await clipboard(page)).toBe(plain);
   await expect(page.locator(".clipboard-bar")).toContainText(/Clipboard will be cleared in \d+ s/);
+  await settle(page, 400);
   await shoot(page, "generator-copied");
 
   const file = await saving(page, () => page.keyboard.press("ControlOrMeta+s"));
@@ -113,12 +124,16 @@ test("makes secrets that other programs accept", async ({ page }) => {
 
   await page.locator(".kinds label").filter({ hasText: "API token" }).click();
   await expect.poll(() => secretOf(page)).toMatch(/^acme_live_[0-9A-Za-z]{42}$/);
+  await clear(page);
   await shoot(page, "generator-token");
 
   await page.locator(".kinds label").filter({ hasText: "SSH key pair" }).click();
   await expect(page.locator(".file pre").first()).toContainText("ssh-ed25519 ");
   await page.getByLabel("Comment").fill("teapot-server");
   await expect(page.locator(".file pre").first()).toContainText("teapot-server");
+  await clear(page);
+  await page.mouse.wheel(0, 260);
+  await settle(page, 300);
   await shoot(page, "generator-ssh");
   const keyFile = await saving(page, () => dock(page).getByRole("button", { name: /^Save/ }).click());
   expect(keyFile.suggestedFilename()).toBe("id_ed25519");
@@ -132,6 +147,7 @@ test("makes secrets that other programs accept", async ({ page }) => {
   for (const [name, start] of [["WireGuard keys", ""], ["age key pair", "age1"]]) {
     await page.locator(".kinds label").filter({ hasText: name }).click();
     await expect(page.locator(".file pre").first()).toHaveText(new RegExp(`^${start}\\S+\\s*$`));
+    await clear(page);
     await shoot(page, `generator-${name.split(" ")[0].toLowerCase()}`);
   }
 });
@@ -158,6 +174,7 @@ test("explains a pattern that leaves nothing to chance", async ({ page }) => {
   await page.getByLabel("One sign for every place").fill("---");
   await expect(page.getByRole("alert").first()).toContainText("Nothing in this pattern is left to chance");
   await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
+  await clear(page);
   await shoot(page, "generator-problem");
 });
 
@@ -367,8 +384,7 @@ test.describe("on a phone", () => {
     expect(await overflow(page)).toEqual([]);
 
     await take(page, "Passphrase");
-    await page.evaluate(() => scrollTo(0, 0));
-    await settle(page, 500);
+    await clear(page);
     await shoot(page, "phone-passphrase");
     expect(await overflow(page)).toEqual([]);
     await page.reload();

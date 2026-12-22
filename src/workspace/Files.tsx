@@ -1,6 +1,7 @@
 "use client";
 
 import { Copy, Download } from "lucide-react";
+import type { ReactNode } from "react";
 import type { Pair, PairPart } from "@/engine/pairs";
 import type { Piece } from "@/engine/plan";
 import { t } from "@/i18n";
@@ -11,7 +12,9 @@ import { saveSecret } from "./save";
 const PART_NAMES: Record<PairPart["id"], string> = { public: "Public key", private: "Private key", shared: "Preshared key" };
 const PART_NOTES: Record<PairPart["id"], string> = { public: "May be shown to anybody", private: "Never leaves your device", shared: "Goes to both sides" };
 
-function File({ name, title, note, text, hide, clearAfter, children }: { name: string; title: string; note?: string; text: string; hide: boolean; clearAfter: number; children: React.ReactNode }) {
+function File({ name, title, note, text, hide, clearAfter, children }: { name: string; title: string; note?: string; text: string; hide: boolean; clearAfter: number; children: ReactNode }) {
+  // The lines of a private SSH key belong as they are. Everything else may wrap.
+  const lines = text.startsWith("-----BEGIN");
   return (
     <figure className="file">
       <figcaption>
@@ -30,7 +33,7 @@ function File({ name, title, note, text, hide, clearAfter, children }: { name: s
           </button>
         </span>
       </figcaption>
-      <pre dir="ltr" translate="no" data-user-content="" tabIndex={0} aria-label={t(title)}>
+      <pre dir="ltr" translate="no" data-user-content="" data-lines={lines || undefined} tabIndex={0} aria-label={t(title)}>
         {hide ? <span className="hidden-file">{t("Hidden")}</span> : children}
       </pre>
     </figure>

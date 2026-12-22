@@ -4,6 +4,7 @@ import type { CSSProperties } from "react";
 import { bitUnit, crackEstimates, formatBits, LOG10_AGE_OF_UNIVERSE_SECONDS, rateBits, SCENARIOS } from "@/engine/strength";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
+import { Powers } from "./Powers";
 
 /** The rating in one word, the figure behind it, and what it is good for. */
 export function Verdict({ bits, estimate, as: Heading = "h2" }: { bits: number; estimate?: boolean; as?: "h2" | "p" }) {
@@ -42,7 +43,7 @@ export function Attackers({ bits }: { bits: number }) {
           <div key={scenario.id}>
             <dt>{t(scenario.label)}</dt>
             <dd className="attackers-time" data-testid={`crack-${scenario.id}`}>
-              {text}
+              <Powers text={text} />
             </dd>
             <dd className="attackers-rate">{t(scenario.rate)}</dd>
             <dd className="hint">{t(scenario.assumption)}</dd>
@@ -90,7 +91,9 @@ export function TimeScale({ bits }: { bits: number }) {
             <dt>
               <strong>{t(scenario.label)}</strong> <span>{t(scenario.rate)}</span>
             </dt>
-            <dd data-testid={`crack-${scenario.id}`}>{text}</dd>
+            <dd data-testid={`crack-${scenario.id}`}>
+              <Powers text={text} />
+            </dd>
             <dd className="times-bar" aria-hidden="true">
               <i style={{ inlineSize: percent(shareOf(log10Seconds)) }} />
               {LANDMARKS.map(({ at, minor }) => (

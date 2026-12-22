@@ -35,7 +35,7 @@ function numbersOn({ min, max }: Scale, place: (count: number) => number, room: 
 /** The ruler at the edge of the bench, and the stop that sets how long the key is cut. */
 export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slider; hostRef: RefObject<HTMLDivElement | null> }) {
   const { scale, value, label, text, marks, allowed, onChange, field } = slider;
-  const { size, width, x, y, half, hanging, height } = layout;
+  const { size, width, x, y, half, hanging, height, floor } = layout;
   const { min, max } = allowed ?? scale;
   const wide = size === "wide";
   const grip = useRef<HTMLDivElement>(null);
@@ -90,7 +90,7 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
       aria-valuetext={text}
       aria-orientation={hanging ? "vertical" : "horizontal"}
       data-hanging={hanging || undefined}
-      style={hanging ? { insetBlockStart: units(y + placeOf(value)), insetInlineStart: units(x) } : ({ insetInlineStart: percent(placeOf(value)), "--rise": units(height - y + half), "--bar": units(height - y - half) } as CSSProperties)}
+      style={hanging ? { insetBlockStart: units(y + placeOf(value)), insetInlineStart: units(x) } : ({ insetInlineStart: percent(placeOf(value)), "--rise": units(height - y + half), "--bar": units(height - floor) } as CSSProperties)}
       onKeyDown={type}
       onPointerDown={(event) => {
         event.stopPropagation();
@@ -125,10 +125,19 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
     );
   }
 
-  const last = placeOf(scale.max) + (wide ? 44 : 20);
-  const zoneOf = (index: number) => ({
-    insetInlineStart: percent(placeOf(index === 0 ? scale.min : marks[index].count)),
-    insetInlineEnd: `calc(100% - ${percent(index === marks.length - 1 ? last : placeOf(marks[index + 1].count))})`,
+  // The rating of this key is always named, even where that takes the room of its neighbours.
+  const starts = marks.map((mark) => placeOf(Math.max(scale.min, mark.count)));
+  const now = marks.findLastIndex((mark) => value >= mark.count);
+  const room = wide ? 130 : 76;
+  const flipped = now >= 0 && x + starts[now] + room > width;
+  const taken = now < 0 ? [0, 0] : flipped ? [starts[now] - 2 * room, starts[now]] : [starts[now], starts[now] + room];
+  const zones = marks.flatMap(({ count, label }, index) => {
+    const start = starts[index];
+    if (index !== now && start > taken[0] && start < taken[1]) return [];
+    const end = `calc(100% - ${percent(starts[index + 1] ?? placeOf(scale.max) + (wide ? 44 : 20))})`;
+    const back = index === now && flipped;
+    const style = back ? { insetInlineEnd: `calc(100% - ${percent(start)})` } : { insetInlineStart: percent(start), insetInlineEnd: end };
+    return [{ count, label, style, state: index !== now ? undefined : back ? "back" : "on" }];
   });
   return (
     <div className="rule" onPointerDown={(event) => press(event, true)}>
@@ -144,10 +153,10 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
           {count}
         </span>
       ))}
-      {marks.map((mark, index) => (
-        <span key={mark.count} className="rule-zone" aria-hidden="true" data-now={(value >= mark.count && value < (marks[index + 1]?.count ?? Infinity)) || undefined} style={zoneOf(index)}>
+      {zones.map(({ count, label: name, style, state }) => (
+        <span key={count} className="rule-zone" aria-hidden="true" data-now={state} style={style}>
           <i />
-          <span>{mark.label}</span>
+          <span>{name}</span>
         </span>
       ))}
       {field ? (

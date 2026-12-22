@@ -413,7 +413,8 @@
     padding-block-end: 20px;
   }
   .desk-tools .btn:not(.desk-eye) {
-    flex: 1;
+    flex: 1 1 auto;
+    padding-inline: 12px;
   }
   .desk-tools .tag {
     flex: 1 0 100%;

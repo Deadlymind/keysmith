@@ -88,9 +88,6 @@
   white-space: nowrap;
   white-space-collapse: preserve;
 }
-.standing[data-words] {
-  text-align: center;
-}
 .standing span {
   display: inline-block;
   text-align: center;
@@ -169,6 +166,7 @@
 .rule-number[data-near] {
   visibility: hidden;
 }
+/* The name of a rating stands behind its line. Without room both wrap out of sight. */
 .rule-zone {
   position: absolute;
   inset-block-start: 38px;
@@ -176,21 +174,29 @@
   flex-wrap: wrap;
   height: 1.375rem;
   overflow: hidden;
-  border-inline-start: 1px solid var(--steel);
-  padding-inline-start: 7px;
   line-height: 1.375rem;
 }
 .rule-zone i {
-  width: 1px;
+  width: 0;
   height: 100%;
 }
 .rule-zone span {
+  padding-inline: 7px;
+  border-inline-start: 1px solid var(--steel);
   white-space: nowrap;
 }
 .rule-zone[data-now] {
-  border-inline-start-color: var(--brass);
+  flex-wrap: nowrap;
+  overflow: visible;
   color: var(--pale);
   font-weight: 600;
+}
+.rule-zone[data-now] span {
+  border-inline-start: 2px solid var(--brass);
+}
+.rule-zone[data-now="back"] span {
+  border-inline-start: 0;
+  border-inline-end: 2px solid var(--brass);
 }
 .stop {
   position: absolute;
@@ -295,6 +301,7 @@
 :is(.rule-field, .hang-field) input {
   width: 4.75rem;
   background: var(--mat-shade);
+  font-size: 1.1875rem;
 }
 .drawing[data-size="slim"] .rule-field {
   inset-inline-start: 10px;

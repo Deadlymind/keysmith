@@ -16,7 +16,7 @@ import { Understood } from "@/bench/Understood";
 import { useAlive } from "@/bench/useAlive";
 import { handOver } from "@/bench/visit";
 
-const SAMPLE = `Choose a password of 8 to 16 characters. It must start with a letter and contain at least one capital letter and two digits. No spaces, and none of these: < > & "
+const SAMPLE = `Choose a password of 8 to 16 characters. It must start with a letter and contain at least one capital letter and two digits. No spaces, and none of these: <\u00a0>\u00a0&\u00a0"
 
 Do not use your birthday, a dictionary word or the name of your parrot.`;
 

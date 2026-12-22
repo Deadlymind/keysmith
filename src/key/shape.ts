@@ -188,8 +188,11 @@ export function bowPath(shape: Shape, size: number, half: number): string {
   }
 }
 
-/** The holes in the bow, drawn in the colour of what lies below. */
-export function holesOf(shape: Shape, size: number): string {
+/**
+ * The holes in the bow, drawn in the colour of what lies below. On a phone part of the bow is
+ * outside the screen: `inwards` moves the hole towards the blade, by a share of the radius.
+ */
+export function holesOf(shape: Shape, size: number, inwards = 0): string {
   const r = size / 2;
   const slot = (x: number, height: number, width: number) => `M${round(x)} ${round(-height)}a${width} ${width} 0 0 1 ${2 * width} 0v${round(2 * height)}a${width} ${width} 0 0 1 ${-2 * width} 0Z`;
   switch (shape) {
@@ -198,11 +201,11 @@ export function holesOf(shape: Shape, size: number): string {
       return lobes.map(([x, y]) => circle(x, y, round(lobe * 0.5))).join("");
     }
     case "hex":
-      return circle(-r * 1.86, 0, round(r * 0.13));
+      return circle(-r * (1.86 - inwards), 0, round(r * 0.13));
     case "cylinder":
-      return circle(-r * 1.9, 0, round(r * 0.13));
+      return circle(-r * (1.9 - inwards), 0, round(r * 0.13));
     default:
-      return slot(-r * 2, r * 0.26, round(r * 0.09));
+      return slot(-r * (2 - inwards), r * 0.26, round(r * 0.09));
   }
 }
 

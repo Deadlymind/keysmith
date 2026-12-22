@@ -193,30 +193,37 @@
 .files {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 20px 28px;
+  gap: 22px 28px;
   padding-block: 14px;
 }
+/* The first line of a public key and of a private one stand at the same height. */
 .file {
-  min-width: 0;
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 10px;
 }
 .file figcaption {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 14px;
+  align-content: end;
   align-items: center;
-  gap: 6px 14px;
-  margin-block-end: 10px;
 }
 .file figcaption strong {
   font: 700 1.25rem / 1.1 var(--display);
 }
 .file figcaption > span:not(.file-tools) {
+  grid-row: 2;
   color: var(--steel);
+  line-height: 1.35;
 }
 .file-tools {
+  grid-row: 1 / span 2;
+  grid-column: 2;
   display: flex;
-  flex-wrap: wrap;
   gap: 8px;
-  margin-inline-start: auto;
 }
 .file pre {
   max-height: 340px;
@@ -228,6 +235,21 @@
   font: 400 0.9375rem / 1.6 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.file pre[data-lines] {
+  font-size: 0.875rem;
+  white-space: pre;
+}
+@media (min-width: 1240px) {
+  .files[data-count="2"] {
+    grid-template-columns: minmax(0, 0.7fr) minmax(0, 1fr);
+  }
+}
+@media (max-width: 1239px) {
+  .files[data-count="2"] {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 .file pre b {
   color: var(--steel);
@@ -654,6 +676,26 @@
   color: var(--steel);
   font-variant-numeric: tabular-nums;
 }
+.dock-strength {
+  display: grid;
+  justify-content: center;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+}
+.dock-strength strong {
+  color: var(--pale);
+  font: 700 1.1875rem / 1.2 var(--display);
+}
+@media (hover: hover) {
+  .dock-strength:hover strong {
+    text-decoration: underline;
+    text-decoration-thickness: 1.5px;
+    text-underline-offset: 3px;
+  }
+}
 .dock-reason {
   color: var(--pale);
   font-size: 1rem;
@@ -673,8 +715,12 @@
   border-color: var(--brass-dark);
   color: var(--on-brass);
 }
+/* Messages appear above the dock, also when it counts down to clearing the clipboard. */
 body:has(.dock) .k-toasts {
   inset-block-end: 92px;
+}
+body:has(.dock .clipboard-bar) .k-toasts {
+  inset-block-end: 142px;
 }
 
 @media (max-width: 1100px) {
@@ -689,7 +735,8 @@ body:has(.dock) .k-toasts {
   .panel:nth-child(even) {
     padding-inline-end: 0;
   }
-  .dock .k-keys {
+  .dock .k-keys,
+  .dock-strength span {
     display: none;
   }
 }
@@ -727,7 +774,7 @@ body:has(.dock) .k-toasts {
   .room-head .pledge {
     display: none;
   }
-  .wide > .pledge {
+  .wide:not(.room-head) > .pledge {
     display: flex;
     padding-block-start: 20px;
   }
@@ -823,7 +870,7 @@ body:has(.dock) .k-toasts {
     flex: 0 0 100%;
     padding: 2px 6px 7px;
   }
-  .dock-middle:empty {
+  .dock-middle:not(:has(.dock-secret, .dock-reason)) {
     display: none;
   }
   .dock-secret {
@@ -839,8 +886,21 @@ body:has(.dock) .k-toasts {
   .dock .tag svg {
     display: none;
   }
+  .dock-strength {
+    display: none;
+  }
+  .file figcaption {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .file-tools {
+    grid-area: 3 / 1;
+    margin-block-start: 6px;
+  }
   body:has(.dock) .k-toasts {
     inset-block-end: 118px;
+  }
+  body:has(.dock .clipboard-bar) .k-toasts {
+    inset-block-end: 178px;
   }
 }
 

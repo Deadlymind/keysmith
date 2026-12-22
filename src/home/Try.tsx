@@ -9,6 +9,7 @@ import { useLocale } from "@/use-locale";
 import { CheckKey } from "@/bench/CheckKey";
 import { Parts } from "@/bench/Parts";
 import { PasswordField } from "@/bench/PasswordField";
+import { Powers } from "@/bench/Powers";
 import { FIRST_SAMPLE, Samples, useTyped } from "@/bench/Samples";
 import { handTyped } from "@/bench/visit";
 
@@ -41,7 +42,9 @@ export function Try() {
             <p translate="no">
               ≈ {formatBits(analysis.bits, lang)} {bitUnit(analysis.bits, lang)}
             </p>
-            <p translate="no">{t("With a stolen database and a fast hash it lasts: {time}", { time: fast.text })}</p>
+            <p translate="no">
+              <Powers text={t("With a stolen database and a fast hash it lasts: {time}", { time: fast.text })} />
+            </p>
             <Link href="/generator/?tab=check" className="plain" onClick={() => handTyped(value)}>
               See the whole check
             </Link>

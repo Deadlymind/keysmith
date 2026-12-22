@@ -50,7 +50,7 @@ export function Bulk({ plan, reason, count, onCount, reveal, clearAfter }: { pla
                 <Download size={16} aria-hidden="true" />
                 .txt
               </button>
-              <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} .csv`} onClick={() => saveSecret(toCsv(list), `keysmith-${stamp()}.csv`, "text/csv")}>
+              <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} .csv`} onClick={() => saveSecret(toCsv(list), `keysmith-${stamp()}.csv`)}>
                 <Download size={16} aria-hidden="true" />
                 .csv
               </button>

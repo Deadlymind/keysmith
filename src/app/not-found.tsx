@@ -1,6 +1,5 @@
 import Link from "next/link";
 import { bladePath, bowPath, holesOf } from "@/key/shape";
-import { LanguageMenu } from "./language";
 import "./reading.css";
 
 export const metadata = {
@@ -32,9 +31,6 @@ export default function NotFound() {
         <Link href="/" className="btn">
           Home
         </Link>
-      </div>
-      <div className="ld-missing">
-        <LanguageMenu />
       </div>
     </div>
   );

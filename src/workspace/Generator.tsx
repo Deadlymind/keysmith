@@ -75,6 +75,8 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
   const away = useAway(mat);
   const dice = usesDice(settings);
   const reason = reasonFor(bench);
+  // The dice say themselves how many rolls are missing.
+  const noted = reason !== null && !dice;
   const isEnv = settings.mode === "secret" && settings.secret.kind === "env";
   const bits = dice ? cut.bits : plan === null ? PAIR_BITS : plan.ok ? plan.bits : 0;
 
@@ -102,7 +104,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
   return (
     <>
       <section className="mat" id="bench" ref={mat} aria-label={t("Generated secret")}>
-        {reason && !dice ? (
+        {noted ? (
           <p className="mat-note" role="alert" translate="no">
             {reason}
           </p>
@@ -127,7 +129,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
             Reset all
           </button>
         </div>
-        <section className="band" aria-label={t("Strength")}>
+        <section className="band" id="strength" aria-label={t("Strength")}>
           {bits > 0 ? (
             <>
               <Verdict bits={bits} />
@@ -144,7 +146,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
         </section>
         <Drawers bench={bench} wish={wish} />
       </div>
-      <Dock bench={bench} bits={bits} away={away} reason={reason} onSave={save} />
+      <Dock bench={bench} bits={bits} away={away} reason={reason} noted={noted} onSave={save} />
     </>
   );
 }
