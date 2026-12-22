@@ -5,9 +5,10 @@
  */
 import { ALL_SYMBOLS, SET_IDS, type SetId } from "./password";
 import { emptyFound, note, type FactId, type Found, type Span } from "./rules";
-import { lexicons, type Lexicon, type Meaning } from "./site-words";
+import { FILLERS, lexicons, type Lexicon, type Meaning } from "./site-words";
 
-type Kind = Meaning | "N" | "G" | "," | "|";
+/** Besides the meanings: a number, symbols, an item that nobody knows, a comma, the end of a sentence. */
+type Kind = Meaning | "N" | "G" | "?" | "," | "|";
 
 interface Token extends Span {
   kind: Kind;
@@ -21,6 +22,8 @@ interface Token extends Span {
   range?: boolean;
   /** Could be a symbol or ordinary punctuation. */
   weak?: boolean;
+  /** Symbols that only illustrate the word before them. */
+  example?: boolean;
 }
 
 /* ------------------------------------------------------------------ letters */
@@ -66,6 +69,8 @@ function dictionaryOf(language: string, lexicon: Lexicon): Dictionary {
   for (const [value, list] of Object.entries(lexicon.numbers)) add(list, { kind: "N", value: Number(value), article: value === "1" && language !== "en" });
   for (const [kind, list] of Object.entries(lexicon.phrases)) add(list, { kind: kind as Meaning });
   for (const [signs, list] of Object.entries(lexicon.signs)) add(list, { kind: "G", signs });
+  add("abc|abcd|abcde|xyz|qwerty|qwertz|azerty|asdf", { kind: "q" });
+  add("aaa|aaaa", { kind: "x" });
   const dictionary = { phrases, longest: Math.max(...[...phrases.keys()].map((phrase) => phrase.split(" ").length)) };
   dictionaries.set(language, dictionary);
   return dictionary;
@@ -75,9 +80,15 @@ const ABBREVIATIONS = new Set("e g i z b p ex ej bijv bv es etc min max mind ink
 const STRONG = /[@#$%^&*_=~|\\<>{}[\]+?!`]/;
 const isSign = (sign: string) => ALL_SYMBOLS.includes(sign);
 
-/** The symbols listed in the text between two words. Ordinary punctuation gives an empty string. */
-function signsIn(gap: string): { signs: string; weak: boolean } {
+/**
+ * The symbols listed in the text between two words. Ordinary punctuation gives an empty string.
+ * `listed` is true behind other symbols, "or", "no" and the like, `opens` when a word follows directly.
+ */
+function signsIn(gap: string, listed: boolean, opens: boolean): { signs: string; weak: boolean } {
   const none = { signs: "", weak: false };
+  // French puts a blank before "!" and "?", and a quotation mark right before a word opens a quotation.
+  if (!listed && /^\s[!?;:]\s*$/.test(gap)) return none;
+  if (/^\s["'.,]$/.test(gap)) return listed && !opens ? { signs: gap[1], weak: true } : none;
   let text = gap.replace(/^(?:\s*:|[,.;]+)(?=\s)/, "").replace(/[.,;:]\s*$/, (end, at: number) => (at > 0 && !/\s/.test(gap[gap.length - end.length - 1] ?? " ") ? "" : end)).trim();
   text = text.replace(/^:(?=\S{2,})/, "");
   let wrapped = false;
@@ -101,10 +112,25 @@ function signsIn(gap: string): { signs: string; weak: boolean } {
   if (signs.length === 2) return { signs, weak: true };
   if (signs === "&" || signs === "+") return none;
   if (STRONG.test(signs) && (wrapped || /\s/.test(gap[0] ?? " "))) return { signs, weak: false };
-  return wrapped || /^\s.\s$/.test(gap) ? { signs, weak: true } : none;
+  return wrapped || /^\s.\s$/.test(gap) || /^\s*:\s+\S\s*$/.test(gap) ? { signs, weak: true } : none;
 }
 
-const RANGES = /(?<upper>(?<![A-Z])A(?: ?[-–] ?| through | to | bis )Z(?![A-Z]))|(?<lower>(?<![a-z])a(?: ?[-–] ?| through | to | bis )z(?![a-z]))|(?<digits>(?<!\d)0(?: ?[-–] ?| through | to | bis )9(?!\d)|\b[Bb]ase[- ]10 digits?\b)/g;
+const TO = "(?:['’]? ?[-–] ?['‘]?| through | to | bis )";
+const DOTS = ",? ?(?:\\.\\.+|…),? ?";
+const RANGES = new RegExp(`(?<upper>(?<![A-Z])A(?:${TO}|, ?B, ?C${DOTS})Z(?![A-Z]))|(?<lower>(?<![a-z])a(?:${TO}|, ?b, ?c${DOTS})z(?![a-z]))|(?<digits>(?<!\\d)0(?:${TO}|, ?1, ?2${DOTS})9(?!\\d)|\\b[Bb]ase[- ]10 digits?\\b)`, "g");
+
+const EXAMPLE = /^(?:e\. ?g\.|eg\.?|z\. ?b\.|p\. ?ej\.|p\. ?ex\.|ad es\.|bijv\.|bv\.)(?=[\s,:])/;
+
+/** Where an item of a list ends: "1 upper, 1 special" */
+const ITEM_END = /^\s*(?:$|[\n,.;:()/&+|]|(?:and|or)\b)/;
+
+/** "No runs like 1234 or 111": such a number is an example and no amount. */
+function exampleIn(number: string, previous: Kind | undefined): Kind | undefined {
+  if (number.length < 3 || !previous || !/[,&!zqxG]/.test(previous)) return undefined;
+  const [step, ...others] = new Set([...number].slice(1).map((digit, place) => Number(digit) - Number(number[place])));
+  if (others.length > 0 || Math.abs(step) > 1) return undefined;
+  return step === 0 ? "x" : "q";
+}
 
 function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; known: number } {
   const tokens: Token[] = [];
@@ -122,15 +148,34 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
   }
 
   const wordAt = (index: number) => /^[a-z]+/.exec(plain.slice(index, index + 40))?.[0] ?? "";
+
+  // Words that are in no dictionary. When they fill the place of an item, they are remembered as one.
+  let strange: { from: number; to: number; words: string[] } | undefined;
+  const settle = (ends: boolean) => {
+    const run = strange;
+    strange = undefined;
+    if (!run || !ends || !/[,&!M]/.test(tokens.at(-1)?.kind ?? "")) return;
+    const words = run.words.filter((word) => word.length > 2 && !FILLERS.has(word) && !ABBREVIATIONS.has(word));
+    if (words.length > 0 && words.length <= 3) push("?", run.from, run.to);
+  };
+
   let index = 0;
   let before = "";
   let lineStart = true;
   while (index < plain.length) {
     const range = ranges.get(index);
     if (range) {
+      settle(false);
       push(range.kind, index, range.end, { range: true });
       index = range.end;
       before = "";
+      continue;
+    }
+    const example = before === "" || lineStart ? EXAMPLE.exec(plain.slice(index, index + 8))?.[0] : undefined;
+    if (example) {
+      settle(false);
+      push("z", index, index + example.length);
+      index += example.length;
       continue;
     }
     const word = wordAt(index);
@@ -140,19 +185,23 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
       let phrase = word;
       let best: { entry: Entry; end: number; words: number } | undefined;
       for (let words = 1; words <= dictionary.longest; words += 1) {
-        const entry = dictionary.phrases.get(phrase);
+        const entry = dictionary.phrases.get(phrase) ?? (ITEM_END.test(plain.slice(end, end + 12)) ? dictionary.phrases.get(`${phrase}$`) : undefined);
         if (entry) best = { entry, end, words };
-        const gap = /^[ '-]+/.exec(plain.slice(end, end + 4))?.[0];
+        const gap = /^[ '/-]+/.exec(plain.slice(end, end + 4))?.[0];
         const next = gap && !ranges.has(end + gap.length) ? wordAt(end + gap.length) : "";
         if (!gap || !next) break;
         phrase += ` ${next}`;
         end += gap.length + next.length;
       }
       if (best) {
+        settle(best.entry.kind === "&");
         push(best.entry.kind, index, best.end, best.entry);
         known += best.words;
-      }
-      before = best ? (plain.slice(index, best.end).split(/[ '-]/).at(-1) ?? "") : word;
+      } else if (strange) {
+        strange.to = index + word.length;
+        strange.words.push(word);
+      } else if (!FILLERS.has(word)) strange = { from: index, to: index + word.length, words: [word] };
+      before = best ? (plain.slice(index, best.end).split(/[ '/-]/).at(-1) ?? "") : word;
       index = best ? best.end : index + word.length;
       lineStart = false;
       continue;
@@ -166,7 +215,8 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
     }
     const number = /^\d+/.exec(plain.slice(index, index + 12))?.[0];
     if (number) {
-      push("N", index, index + number.length, { value: Number(number) });
+      settle(false);
+      push(exampleIn(number, tokens.at(-1)?.kind) ?? "N", index, index + number.length, { value: Number(number) });
       index += number.length;
       if (plain[index] === "+") {
         push("p", index, index + 1);
@@ -187,6 +237,7 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
       index += part.length;
       if (part === "") continue;
       if (part === "\n") {
+        settle(true);
         push("|", from, index);
         lineStart = true;
         continue;
@@ -205,35 +256,45 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
         push(/[≥]|>=|=>/.test(operator) ? ">" : /[≤]|<=|=</.test(operator) ? "<" : operator === ">" ? "g" : operator === "<" ? "l" : "=", from, index);
         continue;
       }
-      const { signs, weak } = signsIn(rest);
+      const previous = tokens.at(-1)?.kind ?? "";
+      const { signs, weak } = signsIn(rest, /[&G!^vo]/.test(previous) || (previous === "," && tokens.at(-2)?.kind === "G"), last && end < plain.length);
+      if (/[&+/!?;:,()"]|\.(?=\s|$|\))| - |،/.test(rest)) settle(true);
       const lead = /^(?:\s*(?=:))?([:,;.])\s/.exec(rest);
       if (lead?.[1] === "." && signs) push(ABBREVIATIONS.has(before) ? "," : "|", from, from + lead[0].length);
       else if (lead) push(lead[1] === ";" ? "|" : ",", from, from + lead[0].length, { signs: lead[1] === ":" ? ":" : "" });
       if (signs) {
         const places = [...rest].flatMap((sign, place) => (signs.includes(sign) && (!lead || place > 0) ? [place] : []));
         push("G", from + bullet.length + places[0], from + bullet.length + places[places.length - 1] + 1, { signs, weak });
-        if (/[.;]\s+$/.test(rest) && nextIsCapital) push("|", index, index);
-      } else if (/^\s*[&+/]\s*[.,;)]?\s*$/.test(rest)) push("&", from, index, { signs: rest.trim()[0] });
+        if ((/[.;]\s+$/.test(rest) && nextIsCapital) || /[^\s;];\s+$/.test(rest)) push("|", index, index);
+      } else if (/^\s*[&+/]\s*[.,;)]?\s*$/.test(rest)) push("&", from, index, { signs: /\s/.test(rest) || !last || end === plain.length ? rest.trim()[0] : "" });
       if (signs) continue;
       if (/[!?;]|\.(?=\s|$|\))/.test(rest) && !(ABBREVIATIONS.has(before) && !(nextIsCapital && last))) push("|", from, index);
       else if (/[:,()"]| - |،/.test(rest) && !lead) push(",", from, index, { signs: rest.includes(":") ? ":" : "" });
     }
     before = "";
   }
+  settle(true);
   return { tokens, known };
 }
 
 /* ------------------------------------------------------------------ clauses */
 
-/** Drops what carries no meaning in its place and joins lists of symbols. */
-function tidied(tokens: readonly Token[]): Token[] {
+/** Drops what carries no meaning in its place, joins lists of symbols and puts amounts before what they count. */
+function tidied(tokens: readonly Token[], text: string): Token[] {
   const out: Token[] = [];
   const countable = new Set<Kind>(["U", "L", "E", "A", "D", "S", "Q", "G", "T"]);
   const covers: Partial<Record<Kind, string>> = { A: "UL", E: "UL", U: "U", L: "L", D: "D", Q: "ULD" };
   let explained: Kind | undefined;
+  let example = false;
   tokens.forEach((token, index) => {
     const next = tokens.slice(index + 1).find((one) => one.kind !== "x" && one.kind !== "u");
     if (token.kind === "x") return;
+    if (token.kind === "z") {
+      example = true;
+      return;
+    }
+    if (token.kind === "|") example = false;
+    if (token.kind === "G" && example) token = { ...token, example };
     if (token.kind === "&" && token.signs && (!/[ULEADSQC_PWHNi]/.test(out.at(-1)?.kind ?? "") || !next || /[&,|]/.test(next.kind))) token = { ...token, kind: "G" };
     if (token.article && !(next && countable.has(next.kind))) return;
     if (token.kind === "b" && next?.kind !== "N") return;
@@ -257,6 +318,21 @@ function tidied(tokens: readonly Token[]): Token[] {
       }
     }
     out.push(token);
+  });
+  // "Digits: 2" says the same as "2 digits".
+  for (let index = 0; index < out.length - 2; index += 1) {
+    if (!/[ULEADSQ]/.test(out[index].kind) || out[index + 1].signs !== ":") continue;
+    const amount = index + (/[>=]/.test(out[index + 2].kind) ? 3 : 2);
+    if (out[amount]?.kind === "N" && !/[CULEADSQGT-]/.test(out[amount + 1]?.kind ?? "|")) out.splice(index, amount - index + 1, ...out.slice(index + 2, amount + 1), out[index]);
+  }
+  // "8 characters (min)" says the same as "min 8 characters".
+  out.forEach((token, index) => {
+    if (!/[<>]/.test(token.kind) || text[token.from - 1] !== "(" || !/^\.?\)/.test(text.slice(token.to))) return;
+    let number = index - 1;
+    while (number >= 0 && /[C,]/.test(out[number].kind)) number -= 1;
+    if (out[number]?.kind !== "N") return;
+    out.splice(index, 1);
+    out.splice(number, 0, token);
   });
   // A single dot or dash is a symbol only next to a word that speaks of symbols.
   return out.map((token, index) => {
@@ -297,8 +373,52 @@ const rowOf = (tokens: readonly Token[]) => tokens.map((token) => token.kind).jo
 const LETTERS: Partial<Record<Kind, readonly SetId[]>> = { U: ["upper"], L: ["lower"], E: ["upper", "lower"], A: ["lower"], D: ["digits"], S: ["symbols"], G: ["symbols"], Q: ["lower", "digits"] };
 const ALL_OF: Partial<Record<Kind, readonly SetId[]>> = { ...LETTERS, A: ["upper", "lower"], Q: ["upper", "lower", "digits"] };
 
-function readClause(clause: Token[], found: Found, state: { alphanumeric: boolean }): void {
-  let row = rowOf(clause);
+/** "The PIN has 4 digits", "consists of 6 digits": digits and nothing else. */
+const PURE = /\bpins?\b|consist|compos|besteh|compuest|bestaa/i;
+
+/** What random characters never contain, whatever the settings. */
+const REASONS: Partial<Record<Kind, FactId>> = { P: "personal", W: "words", H: "earlier", a: "foreign", i: "other" };
+
+const THING = "[ULEADSQG_PWHa?]";
+const THINGS = `${THING}(?:[,&!CT]*${THING})*`;
+const LISTS = new RegExp(`(![M,TCv]*)(${THINGS})|(${THINGS})(?=[,C]*\\^)|(${THINGS})`, "g");
+
+/**
+ * "No spaces, names or quotes" is one list. What random characters never contain is taken out of it,
+ * and so is what nobody understands, so that the rest stays together and keeps its "no".
+ */
+function sifted(clause: Token[], found: Found): Token[] {
+  const row = rowOf(clause);
+  const out = new Set<number>();
+  for (const match of row.matchAll(LISTS)) {
+    const things = match[2] ?? match[3] ?? match[4];
+    const first = match.index + (match[1]?.length ?? 0);
+    const denied = match[4] === undefined;
+    const end = first + things.length;
+    const known = /[^?,&!CT]/.test(things);
+    for (let index = first; index < end; index += 1) {
+      const token = clause[index];
+      if (token.kind === "?") {
+        // "8 characters, please": a word on its own is no rule.
+        if (known || denied) found.unread.push({ from: token.from, to: token.to });
+        out.add(index);
+      } else if (denied && token.kind in REASONS && /[ULEADSQG_]/.test(things)) {
+        note(found, REASONS[token.kind] as FactId, { from: token.from, to: token.to });
+        out.add(index);
+      }
+    }
+    // No commas are left over at either end of the list.
+    const loose = (index: number) => index >= first && index < end && (out.has(index) || /[,&]/.test(row[index]));
+    for (let index = first; loose(index); index += 1) out.add(index);
+    for (let index = end - 1; loose(index); index -= 1) out.add(index);
+  }
+  return clause.filter((token, index) => !out.has(index) && token.kind !== "?");
+}
+
+function readClause(whole: Token[], found: Found, state: { text: string; alphanumeric: boolean }): void {
+  const clause = sifted(whole, found);
+  const complete = rowOf(clause);
+  let row = complete;
   const span = (from: number, to: number): Span => {
     const inside = clause.slice(from, to).filter((token) => token.kind !== ",");
     return { from: Math.min(...inside.map((token) => token.from)), to: Math.max(...inside.map((token) => token.to)) };
@@ -339,10 +459,9 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
   };
 
   // Rules that random characters keep by themselves.
-  const reasons: Partial<Record<Kind, FactId>> = { P: "personal", W: "words", H: "earlier", i: "other" };
-  take(/[!M^vus]*(?:[,&T]*[<>gl=]?N?u?[PWHi])+(?:N(?![CULEADSQG]))?[PWHi]*(?:g?Nr?Cr?)?\^?/, (tokens, _, where) => {
+  take(/[!M^v]*(?:[us][!M^vus]*(?![,&]))?(?:[,&T]*[<>gl=]?N?u?[PWHai])+(?:N(?![CULEADSQG]))?[PWHai]*(?:g?Nr?Cr?)?\^?/, (tokens, _, where) => {
     for (const kind of new Set(tokens.map((token) => token.kind))) {
-      const id = reasons[kind];
+      const id = REASONS[kind];
       if (id) note(found, id, where);
     }
   });
@@ -366,9 +485,9 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
     if (/[ULEASQ]/.test(row)) return need("digits", Math.min(a, b), where);
     pin(Math.min(a, b), Math.max(a, b), where);
   });
-  take(/=ND|(?<=^,?)ND(?=,?$)/, (tokens, _, where) => {
+  take(/=ND|(?<=^[,M]*)ND(?=[,M]*$)/, (tokens, _, where) => {
     const [count] = numbers(tokens);
-    if (count < 4 || /[ULEASQC]/.test(row)) return false;
+    if (count < 4 || /[ULEASQC]/.test(row) || (/M/.test(complete) && !PURE.test(state.text))) return false;
     pin(count, count, where);
   });
   take(/(![,M]*)?([><=gl])[C,M]*N([pm]?)(?=[^ULEADSGTsruNpmq-]|$)[CQ]*(?!r)/, (tokens, match, where) => {
@@ -398,7 +517,8 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
   // The same character again.
   take(/[!M^,&<>g]*(?:N[pm]?)?[usrCADULESgN<,]*[sr][usrCADULES]*(?:[,g<]*N(?![ULEADSQGC]))?r?\^?/, (tokens, match, where) => {
     const [count] = numbers(tokens);
-    const denied = /[!^]/.test(match[0]);
+    // "Avoid sequences (1234), repeats and names"
+    const denied = /[!^]/.test(match[0]) || (count === undefined && /![^ov<>=]*$/.test(complete.slice(0, match.index)));
     const most = count === undefined ? 1 : /[<gm]/.test(match[0]) ? count : denied ? count - 1 : count;
     if (count === undefined && !denied && !/[<]/.test(match[0])) return false;
     if (!/r/.test(match[0])) {
@@ -436,14 +556,23 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
   });
 
   // "3 of the following 4 kinds" is kept by using all of them.
-  take(/[>=]?(?:N[u,&]*N?[u,&]*T(?:[T,]*N?T)*|NN(?=[,&]*[ULEADSQ]))[,]*(?=(?:[^!^]*[ULEADSQ]){2}|$)/, (_, __, where) => note(found, "kinds", where));
+  take(/(?:[>=]?NC+b?)?(?:[>=]?N[u,&]*N?[u,&]*T(?:[T,]*N?T)*(?:N(?=,))?|NN(?=[,&]*[ULEADSQ]))[,]*(?=(?:[^!^]*[ULEADSQ]){2}|$)/, (_, __, where) => note(found, "kinds", where));
+
+  // "At least one character that is not a letter or number"
+  take(/[>=M]*NC+![M,]*([ULEADSQ](?:[,&!]*[ULEADSQ])*)/, (tokens, match, where) => need(/S/.test(match[1]) ? (/D/.test(match[1]) ? "lower" : "digits") : "symbols", numbers(tokens)[0], where));
+
+  // "Cannot be only numbers": a letter settles that.
+  take(/![M,]*o[M,]*([ULEADSQ](?:[,&]*[ULEADSQ])*)|![M,]*([ULEADSQ](?:[,&]*[ULEADSQ])*)o(?![M,]*[ULEADSQG_])/, (_, match, where) => {
+    const kinds = match[1] ?? match[2];
+    need(!/[ULEAQ]/.test(kinds) ? "lower" : /[DQ]/.test(kinds) ? "symbols" : "digits", 1, where);
+  });
 
   // "No special characters except - and _", "any symbol except < and >".
   take(/![M,]*S[,&]*![,CTM]*G/, (tokens, _, where) => {
     alone(signs(tokens));
     allow("symbols", true, where);
   });
-  take(/(?:S|C)[,v&]*![,CTMS]*G/, (tokens, _, where) => {
+  take(/(?<=[SC][,v&]*)![,CTMS]*G/, (tokens, _, where) => {
     found.avoid += signs(tokens);
     note(found, "avoid", where);
   });
@@ -453,9 +582,11 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
     for (const token of tokens) {
       if (token.kind === "_") note(found, "spaces", where);
       else if (token.kind === "G") {
+        // "No special characters such as # or &": the word before has forbidden them all.
+        if (token.example && tokens.some((one) => one.kind === "S")) continue;
         found.avoid += token.signs;
         note(found, "avoid", where);
-      } else if (token.kind === "S" && tokens.some((one) => one.kind === "G")) continue;
+      } else if (token.kind === "S" && tokens.some((one) => one.kind === "G" && !one.example)) continue;
       else for (const id of ALL_OF[token.kind] ?? []) allow(id, false, where);
     }
   };
@@ -478,7 +609,8 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
   };
   take(/S[,]*[ov]+[,TCM]*G/, (tokens, _, where) => permit(tokens, where, true));
   take(new RegExp(`[ov]+[M,TCvo:]*(${LIST})[,]*[ov]*`), (tokens, _, where) => permit(tokens, where, true));
-  take(new RegExp(`(${LIST})[,C]*[ov]+`), (tokens, _, where) => permit(tokens, where, true));
+  // In "1 digit, symbols allowed" the digit is demanded and only the rest is allowed.
+  take(new RegExp(`(?<!N[pu]?[&,TC]*)(${LIST})[,C]*[ov]+`), (tokens, _, where) => permit(tokens, where, true));
 
   // What has to be in it.
   take(/S[,T&M]*G|G[,&]*S/, (tokens, _, where) => {
@@ -486,17 +618,24 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
     need("symbols", 1, where);
     return false;
   });
-  take(/(?:[>=M]*N[pu]?[&,TC]*|[>=]*)([ULEADSQG])/, (tokens, match, where) => {
+  // "Not more than 3 digits" is nothing the generator can promise.
+  take(/(?:!?[M,]*[<l]|![M,]*g)[M,]*N[&,TC]*[ULEADSQG]/, (_, __, where) => void found.unread.push(where));
+  take(/(?:[>=Mg]*N[pu]?[&,TC]*|[>=]*)([ULEADSQG])/, (tokens, match, where) => {
     const kind = match[1] as Kind;
-    const count = numbers(tokens)[0] ?? 1;
+    const count = (numbers(tokens)[0] ?? 1) + (/gN/.test(match[0]) ? 1 : 0);
     if (kind === "G" && !/S/.test(rowOf(clause))) alone(signs(tokens));
     if (kind === "Q") state.alphanumeric = true;
     for (const id of LETTERS[kind] ?? []) need(id, Math.max(1, count), where);
   });
   take(/_/, (_, __, where) => (/v/.test(row) ? undefined : note(found, "spaces", where)));
 
-  // Numbers left over mean that something was missed.
-  if (/N/.test(row)) found.unread.push(span(0, clause.length));
+  // Numbers left over mean that something was missed. The passage reaches up to what was understood.
+  for (const match of row.matchAll(/[^.]*N[^.]*/g)) {
+    const { from, to } = span(match.index, match.index + match[0].length);
+    const back = state.text.slice(match.index > 0 ? clause[match.index - 1].to : 0, from);
+    const next = clause[match.index + match[0].length]?.from ?? state.text.length;
+    found.unread.push({ from: from - (/(?:(?![.!?;:,\n]).)*$/.exec(back)?.[0].trimStart().length ?? 0), to: to + (/^(?:(?![.!?;:,\n]).)*/.exec(state.text.slice(to, next))?.[0].trimEnd().length ?? 0) });
+  }
 }
 
 export function readSentences(text: string): Found {
@@ -506,8 +645,8 @@ export function readSentences(text: string): Found {
     if (known > best.known) best = { language, known, tokens };
   }
   const found = emptyFound(best.language);
-  const state = { alphanumeric: false };
-  for (const clause of clausesOf(tidied(best.tokens))) if (clause.length > 0) readClause(clause, found, state);
+  const state = { text, alphanumeric: false };
+  for (const clause of clausesOf(tidied(best.tokens, text))) if (clause.length > 0) readClause(clause, found, state);
   // "Alphanumeric" leaves no room for symbols, unless the site asks for them elsewhere.
   if (state.alphanumeric && found.need.symbols === 0 && !found.symbols) {
     found.sets.symbols = false;

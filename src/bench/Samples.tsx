@@ -37,7 +37,7 @@ export function Samples({ value, onPick }: { value: string; onPick: (sample: str
       <span id="samples">Or try one of these</span>
       <div role="group" aria-labelledby="samples">
         {SAMPLES.map((sample) => (
-          <button key={sample} type="button" className="btn small mono" translate="no" aria-pressed={value === sample} onClick={() => onPick(sample)}>
+          <button key={sample} type="button" className="btn small mono" dir="ltr" translate="no" aria-pressed={value === sample} onClick={() => onPick(sample)}>
             {sample}
           </button>
         ))}

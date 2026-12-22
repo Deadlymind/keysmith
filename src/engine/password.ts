@@ -1,5 +1,6 @@
 import { locale, t } from "../i18n";
 import { passwordCounter, type CountedRules } from "./count";
+import { LIMITS } from "./limits";
 import { comma, invalid, ready, twoDecimals, type Plan } from "./plan";
 
 export const LOWERCASE = "abcdefghijklmnopqrstuvwxyz";
@@ -94,6 +95,7 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
   }
   const missing = site ? SET_IDS.find((id) => site.need[id] > 0 && !options[id]) : undefined;
   if (missing) return invalid(t("The site asks for {set}, but they are switched off.", { set: t(LABELS[missing]) }));
+  if (site && site.min > LIMITS.password.max) return invalid(t("The site wants at least {count} characters. Keysmith makes up to {max}.", { count: site.min, max: LIMITS.password.max }));
   const start = site?.start ?? "any";
   if (start !== "any" && !sets.some((set) => set.id === "upper" || (start === "letter" && set.id === "lower"))) {
     return invalid(t("The site wants a letter at the start, but those letters are switched off."));

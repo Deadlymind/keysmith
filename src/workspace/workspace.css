@@ -74,6 +74,14 @@
 .wide-panel {
   grid-column: span 2;
 }
+@media (min-width: 1181px) and (max-height: 860px) {
+  .room-head {
+    padding-block: 4px 12px;
+  }
+  .panels {
+    padding-block-start: 24px;
+  }
+}
 .habits {
   display: flex;
   flex-wrap: wrap;
@@ -626,8 +634,9 @@
   min-height: var(--dock);
   padding-block-end: env(safe-area-inset-bottom);
 }
-.dock-button {
+.dock .dock-button {
   display: inline-flex;
+  flex: none;
   align-items: center;
   justify-content: center;
   gap: 9px;
@@ -637,17 +646,17 @@
   border-radius: 4px;
   line-height: 1.15;
 }
-.dock-new {
+.dock .dock-new {
   border: 1.5px solid var(--mat-edge);
   border-block-end-width: 4px;
   background: var(--mat-low);
   padding-inline: 16px;
 }
-.dock-button:disabled {
+.dock .dock-button:disabled {
   color: var(--mat-edge);
 }
 @media (hover: hover) {
-  .dock-button:not(:disabled):hover {
+  .dock .dock-button:not(:disabled):hover {
     background: var(--mat-line);
   }
 }
@@ -856,10 +865,10 @@ body:has(.dock .clipboard-bar) .k-toasts {
     overflow: hidden;
     clip-path: inset(50%);
   }
-  .dock-button {
+  .dock .dock-button {
     padding-inline: 0;
   }
-  .dock-new {
+  .dock .dock-new {
     min-width: 52px;
     margin-inline-end: 4px;
   }

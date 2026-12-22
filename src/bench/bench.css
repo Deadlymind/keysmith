@@ -147,6 +147,19 @@
     font-size: 0.9375rem;
   }
 }
+/* A low window, as on many laptops: the rail gives way, so that what can be set shows below the key. */
+@media (min-width: 1181px) and (max-height: 860px) {
+  .hook {
+    min-height: 64px;
+    padding-block: 8px 7px;
+  }
+  .hook .silhouette {
+    height: 50px;
+  }
+  .mat {
+    padding-block: 0 10px;
+  }
+}
 
 /* The rating in words */
 .verdict {
@@ -155,8 +168,13 @@
   align-content: start;
   justify-items: start;
 }
-.verdict-word {
-  font: 800 clamp(3rem, 2rem + 3.4vw, 5.25rem) / 0.86 var(--display);
+.rating {
+  container-type: inline-size;
+  width: 100%;
+}
+/* --letter is how wide a letter of the display typeface is, as a share of its size. */
+.rating-word {
+  font: 800 min(clamp(2.75rem, 2rem + 3.4vw, 5.25rem), 100cqi / (var(--letters) * var(--letter))) / 0.9 var(--display);
   letter-spacing: -0.03em;
 }
 .verdict-notches {

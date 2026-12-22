@@ -350,6 +350,23 @@ test("cuts to length by dragging", async ({ page }) => {
   await shoot(page, "home-dragged");
 });
 
+test("reads the rules of a website the right way round", async ({ page }) => {
+  await open(page);
+  const rules = page.getByLabel("Paste the site’s password rules");
+  await rules.fill("8 to 12 characters. Must not contain spaces, your name or symbols. Cannot be only numbers.");
+  const read = page.getByTestId("understood");
+  await expect(read).toContainText("8 to 12");
+  await expect(read.locator("div").filter({ hasText: /^Symbols/ }).first()).toContainText("not allowed");
+  await expect(page.getByTestId("secret-length")).toHaveText("12 characters");
+  expect(await secretOf(page)).toMatch(/^(?=.*[a-z])[A-Za-z0-9]{12}$/);
+
+  // More than the generator can make: it says so instead of making something the site refuses.
+  await rules.fill("Use at least 200 characters");
+  await expect(page.locator(".mat-note")).toHaveText("The site wants at least 200 characters. Keysmith makes up to 128.");
+  await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
+  await shoot(page, "generator-too-long");
+});
+
 test("explains itself on the home page", async ({ page }) => {
   await open(page, "/");
   const lock = page.locator(".lock");
@@ -480,14 +497,20 @@ for (const lang of ["de", "ar"]) {
         await settle(page, 900);
         await shoot(page, `${lang}-${size}-${name}`, size === "desktop" && name === "home");
         expect(await overflow(page), address).toEqual([]);
+        // Long words make the rating smaller, never two lines high, and no button gives way to its neighbours.
+        for (const word of await page.locator(".rating-word").all()) {
+          const { height, line } = await word.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(element).lineHeight) }));
+          expect(height, `${address}: ${await word.textContent()}`).toBeLessThan(line * 1.5);
+        }
+        for (const button of await page.locator(".desk-tools button, .dock button").all()) expect((await button.boundingBox())?.width ?? 44, address).toBeGreaterThanOrEqual(44);
       }
     });
   }
 }
 
 test("fits a small laptop", async ({ page }) => {
-  await page.setViewportSize({ width: 1024, height: 720 });
-  for (const [address, name] of [["/", "laptop-home"], ["/generator/", "laptop-generator"]]) {
+  for (const [address, name, width, height] of [["/", "laptop-home", 1024, 720], ["/generator/", "laptop-generator", 1024, 720], ["/", "low-home", 1366, 650], ["/generator/", "low-generator", 1366, 650]] as const) {
+    await page.setViewportSize({ width, height });
     await page.goto(address);
     await settle(page, 700);
     await shoot(page, name);

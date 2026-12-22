@@ -12,7 +12,8 @@ export function Facts({ title, facts }: { title: string; facts: readonly Fact[] 
         {facts.map((fact) => (
           <div key={fact.id}>
             <dt>{fact.label}</dt>
-            <dd>{fact.value}</dd>
+            {/* A list of signs has no direction of its own. */}
+            <dd>{/[\p{L}\p{N}]/u.test(fact.value) ? fact.value : <bdi dir="ltr">{fact.value}</bdi>}</dd>
           </div>
         ))}
       </dl>

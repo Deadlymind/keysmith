@@ -15,17 +15,19 @@ export function MarkedText({ label, quiet, value, spans, placeholder, max, onCha
     at = to;
   }
   parts.push(value.slice(at));
+  // The rules may be in another language than the page. An empty field shows its example the way the page reads.
+  const dir = value ? "auto" : undefined;
   return (
     <div className="marked">
       <label htmlFor={id} className={quiet ? "aloud" : undefined}>
         {label}
       </label>
       <div className="marked-field" data-user-content="">
-        <div aria-hidden="true">
+        <div aria-hidden="true" dir={dir}>
           {parts}
           {"\n"}
         </div>
-        <textarea id={id} value={value} maxLength={max} placeholder={placeholder} spellCheck={false} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
+        <textarea id={id} dir={dir} value={value} maxLength={max} placeholder={placeholder} spellCheck={false} aria-describedby={describedBy} onChange={(event) => onChange(event.target.value)} />
       </div>
     </div>
   );

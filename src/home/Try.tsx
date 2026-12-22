@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { analyzePassword } from "@/engine/analyze";
-import { bitUnit, crackEstimates, formatBits, rateBits } from "@/engine/strength";
+import { bitUnit, crackEstimates, formatBits } from "@/engine/strength";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { CheckKey } from "@/bench/CheckKey";
@@ -11,6 +11,7 @@ import { Parts } from "@/bench/Parts";
 import { PasswordField } from "@/bench/PasswordField";
 import { Powers } from "@/bench/Powers";
 import { FIRST_SAMPLE, Samples, useTyped } from "@/bench/Samples";
+import { RatingWord } from "@/bench/Strength";
 import { handTyped } from "@/bench/visit";
 
 /** One's own password on the same bench: what is easy to guess hardly leaves a mark. */
@@ -36,9 +37,7 @@ export function Try() {
       {analysis.length > 0 ? (
         <div className="mat-inner try-result">
           <div>
-            <p className="try-word" data-testid="try-word" translate="no">
-              {t(rateBits(analysis.bits).label)}
-            </p>
+            <RatingWord bits={analysis.bits} testId="try-word" />
             <p translate="no">
               ≈ {formatBits(analysis.bits, lang)} {bitUnit(analysis.bits, lang)}
             </p>

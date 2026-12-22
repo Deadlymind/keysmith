@@ -15,7 +15,7 @@ export interface Span {
   to: number;
 }
 
-export type FactId = SetId | "length" | "spaces" | "start" | "run" | "distinct" | "avoid" | "kinds" | "personal" | "words" | "earlier" | "other" | "sequences" | "end";
+export type FactId = SetId | "length" | "spaces" | "start" | "run" | "distinct" | "avoid" | "kinds" | "personal" | "words" | "earlier" | "foreign" | "other" | "sequences" | "end";
 
 /** What was found, before it is put into words. */
 export interface Found {
@@ -125,6 +125,7 @@ export function readRules(input: string): Reading {
     ["personal", "Names and personal details", "random characters contain none"],
     ["words", "Dictionary words and common passwords", "random characters are neither"],
     ["earlier", "Earlier passwords", "a random password is always new"],
+    ["foreign", "Accented letters and emojis", "never used here"],
     ["other", "Expiry, upper and lower case matter", "nothing to set"],
   ]);
   const open = otherFacts(found, [
@@ -136,7 +137,7 @@ export function readRules(input: string): Reading {
     followed,
     kept,
     open,
-    unread: found.unread.map(({ from, to }) => text.slice(from, to).replace(/\s+/g, " ").trim()),
+    unread: [...found.unread].sort((a, b) => a.from - b.from).map(({ from, to }) => text.slice(from, to).replace(/\s+/g, " ").trim()),
     found: followed.length + kept.length + open.length > 0 ? found : null,
   };
 }
@@ -174,7 +175,14 @@ const GOOD_LENGTH = 20;
 export function follow(found: Found, now: PasswordOptions): PasswordOptions {
   const site = siteRulesOf(found);
   const range = lengthRange(site);
-  const next: PasswordOptions = { ...now, length: Math.min(range.max, Math.max(range.min, GOOD_LENGTH)), noRepeats: found.distinct, site };
+  const next: PasswordOptions = {
+    ...now,
+    length: Math.min(range.max, Math.max(range.min, GOOD_LENGTH)),
+    // "Three of these four kinds" is kept by using one of each.
+    requireEach: now.requireEach || found.spans.has("kinds"),
+    noRepeats: found.distinct,
+    site,
+  };
   for (const id of SET_IDS) next[id] = found.sets[id] ?? (site.need[id] > 0 || now[id]);
   if (found.symbols) next.symbolSet = found.symbols;
   return next;

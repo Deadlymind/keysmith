@@ -36,6 +36,7 @@
   --sans: "Loadout Script", var(--font-inclusive), system-ui, sans-serif;
   --display: "Loadout Script", var(--font-rokkitt), Rockwell, "Roboto Slab", Georgia, serif;
   --mono: var(--font-atkinson), ui-monospace, Consolas, monospace;
+  --letter: 0.48;
   --side: clamp(16px, 4.6vw, 72px);
   --width: 1360px;
 
@@ -72,10 +73,15 @@
 
 html:is(:lang(ru), :lang(uk)) {
   --display: var(--font-cyrillic), Rockwell, Georgia, serif;
+  --letter: 0.66;
 }
 /* Rokkitt has no East Asian letters, and their serif faces are too thin for headings. */
 html:is(:lang(ja), :lang(ko), :lang(zh)) {
   --display: var(--font-rokkitt), system-ui, sans-serif;
+  --letter: 1.04;
+}
+html:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+  --letter: 0.66;
 }
 /* Everything that lies on petrol brings its colours along, in both themes. */
 :is(.mat, .mat-rail, .desk, .dock, .bottom) {
@@ -782,6 +788,10 @@ sup {
   display: none;
 }
 @media print {
+  html,
+  body {
+    background: #fff;
+  }
   body:has(> .print-sheet) > :not(.print-sheet) {
     display: none !important;
   }

@@ -40,6 +40,23 @@ describe("password checker", () => {
     for (const password of ["abcdefgh", "lkjhgfds", "aaaaaaaa", "xkxkxkxkxkxk"]) expect(bits(password)).toBeLessThan(20);
   });
 
+  it("knows the keys below each other, also with shift", () => {
+    expect(kinds("3edc4rfv")).toEqual(["keyboard", "keyboard"]);
+    expect(kinds("!QAZ2wsx")).toEqual(["dictionary"]);
+    expect(kinds("1qaz2wsx#EDC$RFV")).toEqual(["dictionary", "keyboard", "keyboard"]);
+    for (const password of ["3edc4rfv", "!QAZ2wsx", "mju76yhn"]) expect(bits(password)).toBeLessThan(25);
+  });
+
+  it("knows common passwords of other countries", () => {
+    for (const password of ["Passwort123", "ichliebedich", "Sommer2025!", "MotDePasse1", "contraseña", "München1860", "wachtwoord1", "senha2024", "пароль", "Привет123"]) expect(bits(password), password).toBeLessThan(30);
+    expect(kinds("Frühling")).toEqual(["dictionary"]);
+  });
+
+  it("is not impressed by famous examples", () => {
+    expect(bits("Tr0ub4dor&3")).toBeLessThan(30);
+    expect(bits("correcthorsebatterystaple")).toBeLessThan(12);
+  });
+
   it("recognises years and dates", () => {
     expect(kinds("1987")).toEqual(["year"]);
     expect(kinds("14/02/1990")).toEqual(["date"]);

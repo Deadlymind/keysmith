@@ -37,7 +37,9 @@ function EnvSheet({ alive }: { alive: boolean }) {
   return (
     <figure className="cabinet-env">
       <figcaption>
-        <span translate="no">.env</span>
+        <span dir="ltr" translate="no">
+          .env
+        </span>
         <button type="button" className="btn small" onClick={() => setPieces(draw())}>
           <RotateCw size={16} aria-hidden="true" />
           <span>New values</span>

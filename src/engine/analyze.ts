@@ -131,6 +131,12 @@ function unleet(lowered: string[]): { text: string; substitutions: number }[] {
   }));
 }
 
+/** What stands on the same keys without shift: "!QAZ" is "1qaz". */
+const UNSHIFTED = new Map([..."!@#$%^&*()"].map((sign, index) => [sign, "1234567890"[index]]));
+const unshifted = (lowered: string[]) => lowered.map((ch) => UNSHIFTED.get(ch) ?? ch).join("");
+
+const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
+
 function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: number): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
@@ -139,7 +145,11 @@ function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: numb
       const token = chars.slice(start, end);
       const lowered = token.map((c) => c.toLowerCase());
       const plain = lowered.join("");
-      const candidates: { text: string; extraBits: number; how: string }[] = [{ text: plain, extraBits: 0, how: "" }];
+      const candidates: { text: string; extraBits: number; how: string }[] = [
+        { text: plain, extraBits: 0, how: "" },
+        { text: withoutAccents(plain), extraBits: 0, how: "" },
+        { text: unshifted(lowered), extraBits: 1, how: "" },
+      ];
       candidates.push({ text: [...lowered].reverse().join(""), extraBits: 1, how: "reversed" });
       for (const variant of unleet(lowered)) {
         candidates.push({ text: variant.text, extraBits: variant.substitutions, how: "with letters swapped for look-alikes" });
@@ -212,9 +222,16 @@ function sequenceMatches(chars: string[]): Segment[] {
   return found;
 }
 
-const KEYBOARD_ROWS = ["`1234567890-=", "~!@#$%^&*()_+", "qwertyuiop[]\\", "asdfghjkl;'", "zxcvbnm,./"];
+/** The keys as they lie below each other. The first row counts twice, once with shift. */
+const KEYBOARD_ROWS: [row: number, firstColumn: number, keys: string][] = [
+  [0, -1, "`1234567890-="],
+  [0, -1, "~!@#$%^&*()_+"],
+  [1, 0, "qwertyuiop[]\\"],
+  [2, 0, "asdfghjkl;'"],
+  [3, 0, "zxcvbnm,./"],
+];
 const KEY_POSITION = new Map<string, [row: number, column: number]>();
-KEYBOARD_ROWS.forEach((row, r) => [...row].forEach((key, c) => KEY_POSITION.set(key, [r, c])));
+for (const [row, firstColumn, keys] of KEYBOARD_ROWS) [...keys].forEach((key, index) => KEY_POSITION.set(key, [row, firstColumn + index]));
 const KEY_COUNT = KEY_POSITION.size;
 
 function keyboardMatches(chars: string[]): Segment[] {
@@ -225,16 +242,18 @@ function keyboardMatches(chars: string[]): Segment[] {
   while (start < n - 3) {
     const a = at(start);
     const b = at(start + 1);
-    if (!a || !b || a[0] !== b[0] || Math.abs(b[1] - a[1]) !== 1) {
+    // Along a row like "asdf", or down a column like "1qaz".
+    if (!a || !b || Math.abs(b[0] - a[0]) + Math.abs(b[1] - a[1]) !== 1) {
       start += 1;
       continue;
     }
-    const step = b[1] - a[1];
+    const down = b[0] - a[0];
+    const across = b[1] - a[1];
     let end = start + 2;
     while (end < n) {
       const prev = at(end - 1);
       const cur = at(end);
-      if (!prev || !cur || cur[0] !== prev[0] || cur[1] - prev[1] !== step) break;
+      if (!prev || !cur || cur[0] - prev[0] !== down || cur[1] - prev[1] !== across) break;
       end += 1;
     }
     const length = end - start;
@@ -245,7 +264,7 @@ function keyboardMatches(chars: string[]): Segment[] {
         end,
         text: token.join(""),
         kind: "keyboard",
-        bits: log2(KEY_COUNT * 2 * length) + capitalisationBits(token),
+        bits: log2(KEY_COUNT * (down === 0 ? 2 : 4) * length) + capitalisationBits(token),
         note: "a run of neighbouring keys",
       });
       start = end - 1;

@@ -13,7 +13,7 @@ const COMMON_PASSWORDS =
   "pokemon naruto minecraft samsung google internet computer1 nintendo playstation xbox360 iphone android dolphin tiger tigers lovely loveme lover babygirl angel angels heaven forever friends family mother father sister brother daddy mommy baby honey sweety bubbles peanut snoopy " +
   "pass@123 admin123 admin1234 root123 welcome1 welcome123 letmein1 monkey123 dragon123 qwerty1 qwerty12 abcd1234 abcdef abcdefg abcdefgh a1b2c3 a1b2c3d4 aa123456 123qwe 123abc 1234qwer 12341234 11111111 00000000 99999999 123654 147258 147258369 789456 789456123 " +
   "michael1 jordan23 hottie lovers iloveyou1 iloveu trustme nothing nopass blink182 slipknot metallica nirvana eminem rockyou hello123 hello1 cheese1 nicole ashley amanda joshua matthew anthony william justin taylor " +
-  "austin jasmine hannah samantha elizabeth danielle victoria brandon tyler madison chicken london paris berlin america canada mexico india china russia brazil australia california florida texas newyork boston chicago password2 qwerty1234 zxcvbn zxcvbnm123 poiuytrewq mnbvcxz";
+  "austin jasmine hannah samantha elizabeth danielle victoria brandon tyler madison chicken london paris berlin america canada mexico india china russia brazil australia california florida texas newyork boston chicago password2 qwerty1234 zxcvbn zxcvbnm123 poiuytrewq mnbvcxz troubador correcthorsebatterystaple";
 
 const COMMON_NAMES =
   "james mary john patricia robert jennifer michael linda william elizabeth david barbara richard susan joseph jessica thomas sarah charles karen christopher nancy daniel lisa matthew betty anthony margaret mark sandra donald ashley steven kimberly paul emily andrew donna joshua michelle " +
@@ -30,6 +30,18 @@ const COMMON_WORDS =
   "teacher doctor nurse police army navy soldier pilot captain master ninja pirate wizard knight warrior hunter killer monster zombie ghost demon devil angel heaven hell death blood dark light night shadow dream sleep wake food pizza burger cake candy sugar apple lemon " +
   "cherry berry mango peach grape melon rose lily daisy tree forest river lake ocean beach island mountain hill desert jungle garden farm summer winter spring monday friday sunday january february march april june july august september october november december " +
   "hello welcome goodbye please thanks sorry yes no maybe never always forever today tomorrow yesterday pass word key lock safe login user admin root guest test demo temp change email mail phone mobile office work bank card cash pay shop store";
+
+/** What people like to use elsewhere: "password", greetings, seasons, clubs and pet names in the other languages of this app. Without accents. */
+const COMMON_ELSEWHERE =
+  "passwort passwort1 passwort123 kennwort hallo hallo1 hallo123 ichliebedich schatz schatzi geheim sommer herbst fruhling fruehling willkommen fussball deutschland berlin hamburg munchen muenchen bayern dortmund schalke schalke04 sonne sterne blume katze hund maus hase liebe familie mama papa montag dienstag mittwoch donnerstag freitag samstag sonntag januar februar marz maerz juni juli oktober dezember " +
+  "motdepasse azerty azertyuiop azerty123 bonjour coucou soleil jetaime doudou chouchou loulou amour chocolat marseille france printemps hiver automne bienvenue lapin chien toulouse lyon " +
+  "contrasena contrasena1 hola hola123 teamo tequiero amor estrella bonita mariposa corazon princesa realmadrid espana verano invierno otono primavera bienvenido clave familia gato perro " +
+  "ciao ciao123 amore tiamo amoremio napoli milano roma inter italia estate inverno autunno cioccolato farfalla stella benvenuto segreto principessa " +
+  "senha senha123 brasil flamengo corinthians palmeiras santos benfica portugal lisboa sporting verao inverno outono cachorro deus jesus bemvindo felicidade estrela " +
+  "wachtwoord welkom welkom01 ajax feyenoord amsterdam nederland zomer lente herfst liefde haslo haslo123 polska kochanie kocham misiek kacper lukasz maciek wiosna lato jesien zima " +
+  "sifre parola galatasaray fenerbahce besiktas trabzonspor turkiye istanbul canim askim seniseviyorum sayang bismillah indonesia cinta rahasia doraemon kucing anhyeuem matkhau yeuem vietnam " +
+  "woaini 5201314 1314520 a5201314 wodemima sakura arigato nihon tokyo aishiteru saranghae hanguk bharat krishna ganesh omsairam bangladesh pakistan allah lahore karachi habibi habibti " +
+  "privet parol lubov rossiya moskva spartak zenit solnce kotik пароль привет любовь йцукен наташа марина солнышко россия москва привіт кохання україна київ";
 
 function ranked(source: string): Map<string, number> {
   const map = new Map<string, number>();
@@ -60,7 +72,7 @@ export function dictionaries(effList: readonly string[]): Dictionary[] {
   if (cached) return cached;
   const passwords = ranked(COMMON_PASSWORDS);
   const names = ranked(COMMON_NAMES);
-  const words = ranked(COMMON_WORDS);
+  const words = ranked(`${COMMON_WORDS} ${COMMON_ELSEWHERE}`);
   const eff = new Map<string, number>();
   // The EFF list is alphabetical, not ordered by frequency, so every word gets the same cost.
   for (const word of effList) eff.set(word, effList.length);

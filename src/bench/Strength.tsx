@@ -6,16 +6,28 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Powers } from "./Powers";
 
-/** The rating in one word, the figure behind it, and what it is good for. */
-export function Verdict({ bits, estimate, as: Heading = "h2" }: { bits: number; estimate?: boolean; as?: "h2" | "p" }) {
+/** The rating in one word, as large as it fits: "Excellent" is short, "Ausgezeichnet" is not. */
+export function RatingWord({ bits, as: Tag = "p", testId }: { bits: number; as?: "h2" | "p"; testId: string }) {
+  useLocale();
+  const word = t(rateBits(bits).label);
+  const longest = Math.max(...word.split(/\s+/).map((part) => Array.from(part).length));
+  return (
+    <div className="rating">
+      <Tag className="rating-word" data-testid={testId} translate="no" style={{ "--letters": longest } as CSSProperties}>
+        {word}
+      </Tag>
+    </div>
+  );
+}
+
+/** The rating, the figure behind it, and what it is good for. */
+export function Verdict({ bits, estimate }: { bits: number; estimate?: boolean }) {
   const lang = useLocale();
   const rating = rateBits(bits);
   const [before, after = ""] = t(estimate ? "about {amount} of entropy" : "{amount} of entropy").split("{amount}");
   return (
     <div className="verdict" data-level={rating.level}>
-      <Heading className="verdict-word" data-testid="rating">
-        {t(rating.label)}
-      </Heading>
+      <RatingWord bits={bits} as="h2" testId="rating" />
       <div className="verdict-notches" role="meter" aria-label={t("Strength")} aria-valuemin={1} aria-valuemax={5} aria-valuenow={rating.level} aria-valuetext={t(rating.label)}>
         {[1, 2, 3, 4, 5].map((step) => (
           <i key={step} data-on={step <= rating.level || undefined} />
