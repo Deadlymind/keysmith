@@ -269,27 +269,56 @@ test("opens its drawers", async ({ page }) => {
   await expect(code).toHaveCount(0);
   await drawers.getByRole("button", { name: "Show the password" }).click();
   await expect(code).toBeVisible();
+});
 
-  // What was copied is on the list at once. What was taken off it does not come back.
+test("keeps a list of what was made", async ({ page }) => {
+  await open(page);
+  const text = await secretOf(page);
   const copy = dock(page).getByRole("button", { name: /^Cop/ });
+  // What was copied is on the list at once. What was taken off it does not come back.
   await copy.click();
+  console.log("copied");
   await page.getByRole("tab", { name: "Session history" }).click();
   const made = page.getByTestId("visit").getByRole("listitem");
   await expect(made).toHaveCount(1);
   await expect(made).toContainText(text);
   await page.getByRole("button", { name: "Remove from history" }).click();
+  console.log("removed");
   await take(page, "Passphrase");
+  console.log("took Passphrase");
   await expect(made).toHaveCount(0);
   for (const kind of ["PIN", "Pattern", "Password"]) {
     await copy.click();
-    await expect(made.first()).toContainText(await secretOf(page));
+    console.log("copied");
+    const secret = await secretOf(page);
+    console.log(`${secret.length} characters`);
+    await expect(made.first()).toContainText(secret);
+    console.log("listed");
     await take(page, kind);
+    console.log(`took ${kind}`);
   }
   await expect(made).toHaveCount(3);
-  await drawers.scrollIntoViewIfNeeded();
+  console.log("three");
+  await page.locator(".drawers").scrollIntoViewIfNeeded();
   await settle(page, 300);
   await shoot(page, "drawer-visit");
   expect(await serious(page)).toEqual([]);
+});
+
+test("goes from one kind of key to the next", async ({ page }) => {
+  await open(page);
+  for (const kind of ["Passphrase", "PIN", "Pronounceable", "Pattern", "Password", "PIN", "Passphrase", "PIN"]) {
+    await take(page, kind);
+    console.log(`took ${kind}`);
+    await expect(page.locator(".hook:has(input:checked)")).toHaveText(kind);
+    console.log("checked");
+    await settle(page, 100);
+    console.log("settled");
+  }
+});
+
+test.afterEach(async ({ page }, info) => {
+  if (info.status === "timedOut") await shoot(page, `stuck-${info.title.toLowerCase().replaceAll(/[^a-z]+/g, "-")}`);
 });
 
 test("keeps up with quick hands", async ({ page }) => {

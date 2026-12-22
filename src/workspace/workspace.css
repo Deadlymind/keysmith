@@ -260,6 +260,11 @@
 .file figcaption strong {
   font: 700 1.25rem / 1.1 var(--display);
 }
+/* Without a note below it, the name stands level with the buttons. */
+.file figcaption strong:nth-last-child(2) {
+  grid-row: 1 / span 2;
+  align-self: center;
+}
 .file figcaption > span:not(.file-tools) {
   grid-row: 2;
   color: var(--steel);
