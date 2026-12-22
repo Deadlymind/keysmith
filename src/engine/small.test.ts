@@ -24,11 +24,11 @@ describe("Wi-Fi cards", () => {
 
   it("knows what routers refuse", () => {
     const password = "long enough";
-    expect(wifiProblem({ name: "", password, hidden: false })).toBe("no name");
-    expect(wifiProblem({ name: "ü".repeat(17), password, hidden: false })).toBe("long name");
-    expect(wifiProblem({ name: "Attic", password: "short", hidden: false })).toBe("short password");
-    expect(wifiProblem({ name: "Attic", password: "x".repeat(64), hidden: false })).toBe("long password");
-    expect(wifiProblem({ name: "Attic", password: "pässword1", hidden: false })).toBe("foreign characters");
-    expect(wifiProblem({ name: "Attic", password, hidden: false })).toBeUndefined();
+    expect(wifiProblem({ name: "", password })).toBe("no name");
+    expect(wifiProblem({ name: "ü".repeat(17), password })).toBe("long name");
+    expect(wifiProblem({ name: "Attic", password: "short" })).toBe("short password");
+    expect(wifiProblem({ name: "Attic", password: "x".repeat(64) })).toBe("long password");
+    expect(wifiProblem({ name: "Attic", password: "pässword1" })).toBe("foreign characters");
+    expect(wifiProblem({ name: "Attic", password })).toBeUndefined();
   });
 });
