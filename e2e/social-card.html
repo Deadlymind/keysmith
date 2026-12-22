@@ -1,0 +1,75 @@
+<style>
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #0e2930;
+    color: #f3e3b3;
+  }
+  .card svg {
+    position: absolute;
+    inset: 0;
+    width: 1200px;
+    height: 630px;
+    max-width: none;
+  }
+  .card-letters {
+    font: 500 56px / 1 var(--mono);
+    text-anchor: middle;
+  }
+  .card-name {
+    position: absolute;
+    inset-block-start: 36px;
+    inset-inline-start: 56px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    font: 800 38px / 1 var(--display);
+    letter-spacing: -0.015em;
+  }
+  .card-name img {
+    width: 56px;
+    height: 56px;
+  }
+  .card-text {
+    position: absolute;
+    inset-block-start: 104px;
+    inset-inline-start: 56px;
+    display: grid;
+    align-content: center;
+    width: 1088px;
+    height: 206px;
+    font: 800 92px / 0.96 var(--display);
+    letter-spacing: -0.025em;
+    text-wrap: balance;
+  }
+  .card-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
+    font-size: 72px;
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  .card-text:is(:lang(ja), :lang(ko), :lang(zh), :lang(ru), :lang(uk)) {
+    font-size: 68px;
+    line-height: 1.2;
+    letter-spacing: 0;
+  }
+</style>
+<div class="card">
+  <svg viewBox="0 0 1200 630" aria-hidden="true">
+    <g stroke-width="4" stroke-linejoin="round">
+      <path transform="translate(381 503)" fill="#071a1f" stroke="#071a1f" d="M-18.3 -53.4h18.340000000000003v106.7h-18.340000000000003ZM-52.4 -46H0V46H-52.4ZM-283 0a131 131 0 1 1 262 0a131 131 0 1 1 -262 0ZM-6 -46L0 -46L21 -8.8L33 -8.8L47.1 -28.9L75 11L87 11L120.6 -37L129 -25L141 -25L153 -42.1L183 0.8L195 0.8L221.9 -37.6L237 -16L249 -16L259.5 -31L291 14L303 14L336.2 -33.4L345 -20.8L357 -20.8L369 -37.9L399 5L411 5L443.6 -41.5L453 -28L465 -28L477.6 -46L478.4 -46L507 -5.2L519 -5.2L535.4 -28.6L561 8L573 8L603.2 -35.2L615 -18.4L627 -18.4L642.1 -40L669 -1.6L681 -1.6L696.5 -23.8L723 14L735 14L765.5 -29.5L777 -13L789 -13L804.8 -35.5L831 2L843 2L872.8 -40.6L885 -23.2L897 -23.2L911.3 -43.6L939 -4L951 -4L972 -46L972 -46L1005.1 9.2L1005.1 33.1L992.2 46L-6 46Z" />
+      <path transform="translate(375 483)" fill="#f3e3b3" stroke="#f3e3b3" d="M-18.3 -53.4h18.340000000000003v106.7h-18.340000000000003ZM-52.4 -46H0V46H-52.4ZM-283 0a131 131 0 1 1 262 0a131 131 0 1 1 -262 0ZM-6 -46L0 -46L21 -8.8L33 -8.8L47.1 -28.9L75 11L87 11L120.6 -37L129 -25L141 -25L153 -42.1L183 0.8L195 0.8L221.9 -37.6L237 -16L249 -16L259.5 -31L291 14L303 14L336.2 -33.4L345 -20.8L357 -20.8L369 -37.9L399 5L411 5L443.6 -41.5L453 -28L465 -28L477.6 -46L478.4 -46L507 -5.2L519 -5.2L535.4 -28.6L561 8L573 8L603.2 -35.2L615 -18.4L627 -18.4L642.1 -40L669 -1.6L681 -1.6L696.5 -23.8L723 14L735 14L765.5 -29.5L777 -13L789 -13L804.8 -35.5L831 2L843 2L872.8 -40.6L885 -23.2L897 -23.2L911.3 -43.6L939 -4L951 -4L972 -46L972 -46L1005.1 9.2L1005.1 33.1L992.2 46L-6 46Z" />
+      <path transform="translate(372 490)" fill="#d8ac42" stroke="#d8ac42" d="M-18.3 -53.4h18.340000000000003v106.7h-18.340000000000003ZM-52.4 -46H0V46H-52.4ZM-283 0a131 131 0 1 1 262 0a131 131 0 1 1 -262 0ZM-6 -46L0 -46L21 -8.8L33 -8.8L47.1 -28.9L75 11L87 11L120.6 -37L129 -25L141 -25L153 -42.1L183 0.8L195 0.8L221.9 -37.6L237 -16L249 -16L259.5 -31L291 14L303 14L336.2 -33.4L345 -20.8L357 -20.8L369 -37.9L399 5L411 5L443.6 -41.5L453 -28L465 -28L477.6 -46L478.4 -46L507 -5.2L519 -5.2L535.4 -28.6L561 8L573 8L603.2 -35.2L615 -18.4L627 -18.4L642.1 -40L669 -1.6L681 -1.6L696.5 -23.8L723 14L735 14L765.5 -29.5L777 -13L789 -13L804.8 -35.5L831 2L843 2L872.8 -40.6L885 -23.2L897 -23.2L911.3 -43.6L939 -4L951 -4L972 -46L972 -46L1005.1 9.2L1005.1 33.1L992.2 46L-6 46Z" />
+    </g>
+    <g transform="translate(372 490)">
+      <path fill="#0e2930" d="M-265.9 0a17 17 0 1 1 34 0a17 17 0 1 1 -34 0Z" />
+      <path d="M12 23.92H1000" stroke="#a67c1e" stroke-width="7.4" />
+      <path d="M12 28.5H1000" stroke="#f3e3b3" stroke-width="2.3" />
+      <path fill="#9db7bb" d="M24.5 -80V-12.8L27 -8.8L29.5 -12.8V-80ZM78.5 -80V7.0L81 11.0L83.5 7.0V-80ZM132.5 -80V-29.0L135 -25.0L137.5 -29.0V-80ZM186.5 -80V-3.2L189 0.8L191.5 -3.2V-80ZM240.5 -80V-20.0L243 -16.0L245.5 -20.0V-80ZM294.5 -80V10.0L297 14.0L299.5 10.0V-80ZM348.5 -80V-24.8L351 -20.8L353.5 -24.8V-80ZM402.5 -80V1.0L405 5.0L407.5 1.0V-80ZM456.5 -80V-32.0L459 -28.0L461.5 -32.0V-80ZM510.5 -80V-9.2L513 -5.2L515.5 -9.2V-80ZM564.5 -80V4.0L567 8.0L569.5 4.0V-80ZM618.5 -80V-22.4L621 -18.4L623.5 -22.4V-80ZM672.5 -80V-5.6L675 -1.6L677.5 -5.6V-80ZM726.5 -80V10.0L729 14.0L731.5 10.0V-80ZM780.5 -80V-17.0L783 -13.0L785.5 -17.0V-80ZM834.5 -80V-2.0L837 2.0L839.5 -2.0V-80ZM888.5 -80V-27.2L891 -23.2L893.5 -27.2V-80ZM942.5 -80V-8.0L945 -4.0L947.5 -8.0V-80Z" />
+    </g>
+    <text class="card-letters" y="397"><tspan x="399" fill="#f3e3b3">r</tspan><tspan x="453" fill="#e9bd52">7</tspan><tspan x="507" fill="#ff7a66">#</tspan><tspan x="561" fill="#f3e3b3">K</tspan><tspan x="615" fill="#f3e3b3">v</tspan><tspan x="669" fill="#f3e3b3">m</tspan><tspan x="723" fill="#e9bd52">9</tspan><tspan x="777" fill="#ff7a66">&amp;</tspan><tspan x="831" fill="#f3e3b3">T</tspan><tspan x="885" fill="#f3e3b3">q</tspan><tspan x="939" fill="#e9bd52">2</tspan><tspan x="993" fill="#f3e3b3">x</tspan><tspan x="1047" fill="#f3e3b3">W</tspan><tspan x="1101" fill="#e9bd52">5</tspan><tspan x="1155" fill="#ff7a66">=</tspan><tspan x="1209" fill="#f3e3b3">d</tspan><tspan x="1263" fill="#f3e3b3">Y</tspan><tspan x="1317" fill="#f3e3b3">h</tspan></text>
+  </svg>
+  <div class="card-name"><img src="/icon.svg" alt="" />{{name}}</div>
+  <div class="card-text" data-fit>{{text}}</div>
+</div>

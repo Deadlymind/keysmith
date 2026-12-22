@@ -1,0 +1,498 @@
+/* The mat, the rail where the keys hang, and what is measured. */
+.mat-rail {
+  border-block-start: 1px solid var(--mat-rim);
+}
+.mat {
+  position: relative;
+  padding-block: 14px 22px;
+  border-block-end: 1px solid var(--mat-rim);
+}
+.mat .stage {
+  max-width: 1600px;
+  margin-inline: auto;
+}
+.mat-inner {
+  width: 100%;
+  max-width: calc(var(--width) + 2 * var(--side));
+  margin-inline: auto;
+  padding-inline: var(--side);
+}
+.mat-note {
+  max-width: calc(var(--width) + 2 * var(--side));
+  margin: 10px auto;
+  padding-inline: var(--side);
+  color: var(--pale);
+  font-size: 1.1875rem;
+}
+.mat-note::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-inline-end: 10px;
+  background: var(--red);
+  rotate: 45deg;
+}
+
+/* The rail. Every kind of key hangs from its hook; the one on the bench has left its outline behind. */
+.rack {
+  max-width: calc(var(--width) + 2 * var(--side));
+  margin-inline: auto;
+}
+.rail {
+  display: flex;
+  gap: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-inline: calc(var(--side) - 14px);
+}
+.hook {
+  position: relative;
+  display: flex;
+  flex: 1 0 auto;
+  align-items: center;
+  gap: 12px;
+  max-width: 230px;
+  min-height: 92px;
+  padding: 10px 14px 8px;
+  color: var(--steel);
+  line-height: 1.15;
+  text-decoration: none;
+  cursor: pointer;
+}
+.hook input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.hook .silhouette {
+  order: -1;
+}
+.silhouette {
+  flex: none;
+  width: auto;
+  height: 72px;
+  overflow: visible;
+}
+.silhouette-key {
+  fill: var(--steel);
+}
+.silhouette-hole {
+  fill: var(--mat);
+}
+.hook-name {
+  max-width: 8.5em;
+}
+.hook:is(:has(input:checked), [aria-current]) {
+  background: var(--mat-low);
+  color: var(--pale);
+  font-weight: 650;
+}
+.hook:is(:has(input:checked), [aria-current])::after {
+  content: "";
+  position: absolute;
+  inset: auto 14px 0;
+  height: 4px;
+  background: var(--brass);
+}
+.hook:is(:has(input:checked), [aria-current]) .silhouette-key {
+  fill: none;
+  stroke: var(--brass);
+  stroke-width: 4px;
+  stroke-dasharray: 9 7;
+}
+.hook:is(:has(input:checked), [aria-current]) .silhouette-hole {
+  fill: none;
+}
+@media (hover: hover) {
+  .hook:not([aria-current], :has(input:checked)):hover {
+    color: var(--pale);
+  }
+  .hook:not([aria-current], :has(input:checked)):hover .silhouette-key {
+    fill: var(--brass);
+  }
+}
+.hook:has(:focus-visible),
+.hook:focus-visible {
+  outline: 3px solid var(--mat-focus);
+  outline-offset: -5px;
+}
+.hook :focus-visible {
+  outline: 0;
+}
+@media (max-width: 760px) {
+  .hook {
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    min-height: 104px;
+    min-width: 92px;
+    padding-inline: 10px;
+    font-size: 0.9375rem;
+    text-align: center;
+  }
+  .hook .silhouette {
+    order: 0;
+    height: 56px;
+    order: -1;
+  }
+  .rail {
+    padding-inline: calc(var(--side) - 10px);
+  }
+}
+
+/* The rating in words */
+.verdict {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+}
+.verdict-word {
+  font: 800 clamp(3rem, 2rem + 3.4vw, 5.25rem) / 0.86 var(--display);
+  letter-spacing: -0.03em;
+}
+.verdict-notches {
+  display: flex;
+  gap: 5px;
+}
+.verdict-notches i {
+  width: 38px;
+  height: 12px;
+  border: 1.5px solid var(--edge);
+  border-radius: 2px;
+}
+.verdict-notches i[data-on] {
+  border-color: var(--brass-dark);
+  background: var(--brass);
+}
+.verdict[data-level="1"] i[data-on],
+.verdict[data-level="2"] i[data-on] {
+  border-color: var(--bad);
+  background: var(--bad);
+}
+.verdict-bits {
+  font-size: 1.1875rem;
+  font-variant-numeric: tabular-nums;
+}
+.verdict-advice {
+  max-width: 40ch;
+}
+
+/* Three attackers side by side */
+.attackers {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.attackers > div {
+  padding-inline: 22px;
+  border-inline-start: 1px solid var(--line);
+}
+.attackers > div:first-child {
+  border-inline-start: 0;
+  padding-inline-start: 0;
+}
+.attackers dt {
+  font-weight: 650;
+}
+.attackers-time {
+  margin-block: 10px 12px;
+  font: 700 1.75rem / 1.05 var(--display);
+}
+.attackers-rate {
+  font-weight: 600;
+}
+@media (max-width: 760px) {
+  .attackers {
+    grid-template-columns: 1fr;
+  }
+  .attackers > div,
+  .attackers > div:first-child {
+    display: grid;
+    grid-template-columns: 1fr;
+    padding: 16px 0;
+    border-inline-start: 0;
+    border-block-start: 1px solid var(--line);
+  }
+  .attackers-time {
+    margin-block: 4px 6px;
+  }
+}
+
+/* The same times on one scale */
+.times {
+  position: relative;
+}
+.times-marks {
+  position: relative;
+  height: 2.6em;
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.2;
+}
+.times-marks span {
+  position: absolute;
+  inset-block-end: 6px;
+  width: 9em;
+  padding-inline-start: 6px;
+}
+.times-marks span::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  height: 2.2em;
+  border-inline-start: 1.5px solid var(--edge);
+}
+.times dl {
+  display: grid;
+  gap: 14px;
+}
+.times dl > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 20px;
+}
+.times dt span {
+  color: var(--muted);
+}
+.times dd:not(.times-bar) {
+  font: 700 1.25rem / 1.2 var(--display);
+  text-align: end;
+}
+.times-bar {
+  grid-column: 1 / -1;
+  height: 14px;
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1.5px no-repeat;
+}
+.times-bar i {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+  border-start-end-radius: 7px;
+  border-end-end-radius: 7px;
+  transition: inline-size 220ms ease-out;
+}
+.dark .times-bar i {
+  background: var(--brass);
+}
+.working {
+  margin-block-start: 14px;
+}
+.working summary {
+  width: fit-content;
+  padding-block: 6px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 0.22em;
+}
+.working ul {
+  display: grid;
+  gap: 6px;
+  margin-block-start: 8px;
+}
+.working li,
+.dashes li,
+.warnings li {
+  position: relative;
+  max-width: 68ch;
+  padding-inline-start: 22px;
+}
+.working li::before,
+.dashes li::before,
+.warnings li::before {
+  content: "";
+  position: absolute;
+  inset-block-start: 0.68em;
+  inset-inline-start: 0;
+  width: 12px;
+  height: 2px;
+  background: var(--edge);
+}
+.warnings li::before {
+  inset-block-start: 0.45em;
+  width: 9px;
+  height: 9px;
+  background: var(--bad);
+  rotate: 45deg;
+}
+
+/* A secret in a line of text */
+.secret {
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+[data-kind="digit"] {
+  color: var(--brass-text);
+}
+[data-kind="symbol"] {
+  color: var(--bad);
+}
+[data-kind="space"] {
+  background: color-mix(in srgb, currentColor 22%, transparent);
+}
+.signs {
+  font-family: var(--mono);
+  unicode-bidi: isolate;
+}
+
+/* Somebody's own password */
+.typed {
+  display: grid;
+  gap: 8px;
+  max-width: 760px;
+}
+.typed label {
+  font-weight: 600;
+}
+.typed-row {
+  position: relative;
+  display: flex;
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  background: var(--panel-low);
+}
+.typed-row:focus-within {
+  outline: 3px solid var(--focus);
+}
+.typed-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: 60px;
+  padding-inline: 18px;
+  border: 0;
+  background: none;
+  color: var(--pale);
+  font: 500 1.375rem / 1.3 var(--mono);
+  outline: 0;
+}
+.typed-row input::placeholder {
+  color: var(--steel);
+  font-family: var(--sans);
+  font-size: 1.125rem;
+}
+.typed-button {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 50px;
+  color: var(--steel);
+}
+.typed-button:hover {
+  color: var(--pale);
+}
+.typed-note {
+  max-width: 68ch;
+  color: var(--steel);
+  font-size: 0.9375rem;
+  line-height: 1.45;
+}
+.parts {
+  margin-block-start: 14px;
+  border-block-start: 1px solid var(--line);
+}
+.parts li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) auto;
+  gap: 4px 20px;
+  align-items: baseline;
+  padding-block: 11px;
+  border-block-end: 1px solid var(--line);
+}
+.parts li[data-found] .parts-kind strong {
+  color: var(--bad);
+}
+.parts-kind span {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9375rem;
+}
+.parts-bits {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* A text with passages marked: the marks lie behind the text and wrap exactly like it. */
+.marked {
+  display: grid;
+  gap: 6px;
+}
+.marked > label {
+  font-weight: 600;
+}
+.marked-field {
+  position: relative;
+  display: grid;
+  border: 1.5px solid var(--edge);
+  border-radius: 4px;
+  background: var(--panel);
+}
+.marked-field:focus-within {
+  outline: 3px solid var(--focus);
+}
+.marked-field > * {
+  grid-area: 1 / 1;
+  width: 100%;
+  min-height: 116px;
+  padding: 11px 13px;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 1.55;
+  letter-spacing: normal;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.marked-field > div {
+  color: transparent;
+}
+.marked-field mark {
+  color: transparent;
+  background: color-mix(in srgb, var(--brass) 58%, transparent);
+  box-shadow: 0 2px 0 var(--brass-dark);
+}
+.marked-field textarea {
+  position: relative;
+  resize: none;
+  overflow: hidden;
+  outline: 0;
+}
+.understood {
+  display: grid;
+  gap: 16px;
+}
+.facts h3 {
+  margin-block-end: 6px;
+  font: 600 1.0625rem / 1.3 var(--sans);
+}
+.facts dl > div,
+.facts li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 20px;
+  padding-block: 6px;
+  border-block-start: 1px solid var(--line);
+}
+.facts dd {
+  font-weight: 600;
+  text-align: end;
+}
+.facts[data-tone="bad"] h3 {
+  color: var(--bad);
+}
+
+/* What is left of the time until the clipboard is emptied */
+.clipboard-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 18px;
+}
+.clipboard-bar > span {
+  font-variant-numeric: tabular-nums;
+}

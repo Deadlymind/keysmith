@@ -1,40 +1,22 @@
-import { LanguageRuntime } from "./language";
 import type { Metadata, Viewport } from "next";
-import { Geist, JetBrains_Mono, Space_Grotesk } from "next/font/google";
-import { ThemeProvider } from "@/components/site/theme-provider";
-import { Toaster } from "@/components/ui/sonner";
-import { TooltipProvider } from "@/components/ui/tooltip";
-import { siteConfig } from "@/lib/site";
+import { Atkinson_Hyperlegible_Mono, Inclusive_Sans, Rokkitt } from "next/font/google";
+import { Arrive } from "@/kit/Arrive";
+import { LanguageRuntime } from "./language";
+import { metaOf, site } from "./meta";
+import { Shell } from "./shell";
 import "./globals.css";
 
-const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
-const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"] });
-const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"] });
+const rokkitt = Rokkitt({ subsets: ["latin"], display: "swap", variable: "--font-rokkitt" });
+const inclusive = Inclusive_Sans({ subsets: ["latin"], display: "swap", variable: "--font-inclusive" });
+// Drawn for people with low vision: 0 and O, 1, l and I cannot be mistaken for each other.
+const atkinson = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], display: "swap", variable: "--font-atkinson" });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteConfig.url),
-  title: {
-    default: `${siteConfig.name} — ${siteConfig.tagline}`,
-    template: `%s · ${siteConfig.name}`,
-  },
-  description: siteConfig.description,
-  keywords: siteConfig.keywords,
-  applicationName: siteConfig.name,
-  alternates: { canonical: "/" },
-  openGraph: {
-    type: "website",
-    siteName: siteConfig.name,
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    url: "/",
-    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Keysmith — free password and passphrase generator" }],
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: `${siteConfig.name} — ${siteConfig.tagline}`,
-    description: siteConfig.description,
-    images: ["/og.png"],
-  },
+  metadataBase: new URL(site.url),
+  ...metaOf("/"),
+  keywords: [...site.keywords],
+  applicationName: site.name,
+  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
   robots: { index: true, follow: true },
   // Secrets are shown on screen: ask browsers not to offer translation, which would send page text away.
   other: { google: "notranslate" },
@@ -42,24 +24,17 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e1118" },
+    { media: "(prefers-color-scheme: light)", color: "#e1e9e8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e2930" },
   ],
 };
 
-export default function RootLayout({ children }: LayoutProps<"/">) {
+export default function Layout({ children }: LayoutProps<"/">) {
   return (
-    <html
-      lang="en"
-      translate="no"
-      suppressHydrationWarning
-      className={`${geistSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} h-full antialiased`}
-    >
-      <body className="flex min-h-full flex-col">
-        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
-          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
-          <Toaster position="bottom-right" richColors closeButton />
-        </ThemeProvider>
+    <html lang="en" translate="no" className={`${rokkitt.variable} ${inclusive.variable} ${atkinson.variable}`} suppressHydrationWarning>
+      <body>
+        <Arrive />
+        <Shell>{children}</Shell>
         <LanguageRuntime />
       </body>
     </html>

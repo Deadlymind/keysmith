@@ -1,0 +1,66 @@
+"use client";
+
+import { Check, Copy, Download, Eye, EyeOff, Redo2, RotateCw, Undo2 } from "lucide-react";
+import { formatBits, bitUnit, rateBits } from "@/engine/strength";
+import { t } from "@/i18n";
+import { Keys } from "@/kit";
+import { useLocale } from "@/use-locale";
+import { ClipboardBar } from "@/bench/ClipboardBar";
+import { Secret } from "@/bench/Secret";
+import type { Bench } from "@/bench/useBench";
+
+/**
+ * The edge of the bench. It stays at the bottom of the window, so copying is always in the same
+ * place. When the key has been scrolled out of view, the secret comes along.
+ */
+export function Dock({ bench, bits, away, reason, onSave }: { bench: Bench; bits: number; away: boolean; reason: string | null; onSave: () => void }) {
+  const lang = useLocale();
+  const { cut, habits, finished, copied } = bench;
+  const { reveal } = habits;
+  const show = reveal ? t("Hide the password") : t("Show the password");
+  const line = cut.text.trim().split("\n")[0];
+  return (
+    <div className="dock">
+      <ClipboardBar />
+      <div className="dock-bar">
+        <button type="button" className="dock-button dock-new" onClick={bench.again} title={t("New key")}>
+          <RotateCw size={20} aria-hidden="true" />
+          <span>New key</span>
+          <Keys combination="r" />
+        </button>
+        <button type="button" className="dock-button" aria-label={show} title={show} onClick={() => bench.setHabits({ reveal: !reveal })}>
+          {reveal ? <EyeOff size={20} aria-hidden="true" /> : <Eye size={20} aria-hidden="true" />}
+        </button>
+        <button type="button" className="dock-button" aria-label={t("Undo")} title={t("Undo")} disabled={!bench.canUndo} onClick={bench.undo}>
+          <Undo2 size={20} aria-hidden="true" />
+        </button>
+        <button type="button" className="dock-button" aria-label={t("Redo")} title={t("Redo")} disabled={!bench.canRedo} onClick={bench.redo}>
+          <Redo2 size={20} aria-hidden="true" />
+        </button>
+        <div className="dock-middle" data-away={away || undefined}>
+          {reason ? (
+            <p id="dock-reason" className="dock-reason" translate="no">
+              {reason}
+            </p>
+          ) : away && line ? (
+            <a href="#bench" className="dock-secret" aria-label={t("Back to the key")}>
+              <Secret text={line} reveal={reveal} />
+              <span className="dock-rating" translate="no">
+                {t(rateBits(bits).label)}, {formatBits(bits, lang)} {bitUnit(bits, lang)}
+              </span>
+            </a>
+          ) : null}
+        </div>
+        <button type="button" className="dock-button" disabled={!finished} aria-describedby={reason ? "dock-reason" : undefined} onClick={onSave} title={t("Save as a file")}>
+          <Download size={20} aria-hidden="true" />
+          <span className="dock-word">Save</span>
+        </button>
+        <button type="button" className="tag" disabled={!finished} aria-describedby={reason ? "dock-reason" : undefined} onClick={bench.copy}>
+          {copied ? <Check size={20} aria-hidden="true" /> : <Copy size={20} aria-hidden="true" />}
+          <span>{copied ? "Copied" : "Copy"}</span>
+          <Keys combination="c" />
+        </button>
+      </div>
+    </div>
+  );
+}

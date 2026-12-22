@@ -1,0 +1,430 @@
+/* The first screen */
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 400px);
+  gap: 24px 48px;
+  align-items: end;
+  padding-block: 22px 30px;
+}
+.hero h1 {
+  font-size: clamp(3rem, 1rem + 5.4vw, 6rem);
+}
+.hero > div {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.hero p {
+  line-height: 1.45;
+}
+.desk {
+  position: relative;
+}
+.desk .rack {
+  padding-inline-end: calc(var(--side) + 280px);
+}
+.desk .rail {
+  padding-inline-end: 0;
+}
+.desk .hook {
+  max-width: 190px;
+}
+.desk-tools {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: 22px;
+  inset-inline-end: max(var(--side), (100% - var(--width)) / 2);
+  display: flex;
+  gap: 10px;
+}
+.desk-eye {
+  min-width: 48px;
+  padding-inline: 0;
+}
+.desk > .clipboard-bar {
+  max-width: calc(var(--width) + 2 * var(--side));
+  margin-inline: auto;
+  padding: 10px var(--side);
+  border-block-start: 1px solid var(--line);
+}
+.desk-strength {
+  display: grid;
+  grid-template-columns: minmax(0, 0.72fr) minmax(0, 1.6fr);
+  gap: 32px 56px;
+  padding-block: 40px clamp(56px, 7vw, 104px);
+}
+
+/* The lock, drawn to scale on a field of brass */
+.lock {
+  background: var(--brass);
+  color: var(--on-brass);
+  --ink: var(--on-brass);
+  --focus: var(--on-brass);
+  --muted: #3a2c08;
+}
+.lock > div {
+  padding-block: clamp(56px, 7vw, 104px);
+}
+.lock-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 18px 56px;
+  align-items: end;
+}
+.lock-choice {
+  margin-block: 36px 18px;
+}
+.lock-choice legend {
+  margin-block-end: 10px;
+  font-weight: 650;
+}
+.lock-choice > div {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1.5px solid var(--on-brass);
+  border-radius: 4px;
+}
+.lock-choice label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 46px;
+  padding: 6px 22px;
+  line-height: 1.2;
+  text-align: center;
+}
+.lock-choice label + label {
+  border-inline-start: 1.5px solid var(--on-brass);
+}
+.lock-choice input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.lock-choice label:has(:checked) {
+  background: #0e2930;
+  color: #f3e3b3;
+  font-weight: 650;
+}
+.lock-choice label:has(:focus-visible) {
+  outline: 3px solid var(--on-brass);
+  outline-offset: 3px;
+}
+.lock-body {
+  display: grid;
+  grid-template-columns: 194fr 974fr;
+  gap: 14px 36px;
+  align-items: start;
+  padding: 34px 38px 20px;
+  border-radius: 6px;
+  background: #0e2930;
+  box-shadow: 0 7px 0 var(--brass-dark);
+  color: #f3e3b3;
+}
+.lock-body svg {
+  width: 100%;
+}
+.lock-slim {
+  display: none;
+}
+.lock-hole {
+  fill: var(--brass);
+}
+.lock-chosen {
+  fill: #fff;
+}
+.lock-recess {
+  fill: #071a1f;
+  stroke: #2c4f57;
+  stroke-width: 1.5px;
+}
+.lock-caption {
+  color: #c5d5d7;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+}
+.lock-result {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 18px 56px;
+  margin-block: 34px 18px;
+}
+.lock-result strong {
+  display: block;
+  font: 800 clamp(1.4375rem, 0.75rem + 2.9vw, 3.375rem) / 1 var(--display);
+  font-feature-settings: "tnum";
+  letter-spacing: -0.015em;
+}
+.lock-honest {
+  max-width: 62ch;
+}
+
+/* A notice from a site, read and followed */
+.notice > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 32px 64px;
+  align-items: start;
+  padding-block: clamp(56px, 7vw, 104px);
+}
+.notice-head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px 64px;
+  align-items: end;
+}
+/* Pinned to the wall by its corners */
+.notice-sheet {
+  position: relative;
+  display: grid;
+  gap: 6px;
+  padding: 34px 34px 38px;
+  background: #fff;
+  color: #0e2930;
+  box-shadow: 0 0 0 1px var(--line), 7px 8px 0 var(--line);
+  --panel: #fff;
+  --ink: #0e2930;
+  --focus: #0e2930;
+}
+.notice-sheet::before,
+.notice-sheet::after {
+  content: "";
+  position: absolute;
+  inset-block-start: 13px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--brass);
+  box-shadow: 0 2px 0 var(--brass-dark);
+}
+.notice-sheet::before {
+  inset-inline-start: 13px;
+}
+.notice-sheet::after {
+  inset-inline-end: 13px;
+}
+.notice-from {
+  padding-block-end: 12px;
+  border-block-end: 2px solid #0e2930;
+  font: 750 1.75rem / 1.05 var(--display);
+}
+.notice-sheet .marked {
+  gap: 10px;
+  margin-block-start: 12px;
+}
+.notice-sheet .marked > label {
+  font-weight: 400;
+}
+.notice-sheet .marked-field > * {
+  font-size: 1.125rem;
+}
+.notice-made {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 4px 28px;
+  align-items: center;
+  padding-block: 26px;
+  border-block: 4px solid var(--brass);
+}
+.notice-made h3 {
+  grid-column: 1 / -1;
+}
+.made {
+  font: 500 clamp(1.5rem, 1rem + 2.3vw, 2.75rem) / 1.2 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+/* Somebody's own password */
+.try {
+  padding-block: clamp(56px, 7vw, 104px) clamp(48px, 6vw, 88px);
+}
+.try-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 64px;
+  align-items: end;
+  margin-block-end: 26px;
+}
+.try-head h2 {
+  margin-block-end: 16px;
+}
+.try-head p {
+  max-width: 56ch;
+}
+.try-samples {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-block-start: 14px;
+}
+.try-samples > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.try-result {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 24px 64px;
+  align-items: start;
+  margin-block-start: 26px;
+}
+.try-result > div {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+}
+.try-word {
+  font: 800 clamp(2.75rem, 2rem + 3vw, 4.75rem) / 0.9 var(--display);
+  letter-spacing: -0.025em;
+}
+.try-result .parts {
+  margin: 0;
+}
+
+/* Everything else */
+.cabinet > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: 32px 72px;
+  align-items: start;
+  padding-block: clamp(56px, 7vw, 104px);
+}
+.cabinet h2 {
+  grid-column: 1 / -1;
+}
+.cabinet-env {
+  display: grid;
+  gap: 16px;
+}
+.cabinet-env figcaption {
+  width: fit-content;
+  margin-block-end: -16px;
+  padding: 6px 16px 5px;
+  border-radius: 4px 4px 0 0;
+  background: #0e2930;
+  color: #f3e3b3;
+  font: 600 1rem / 1.3 var(--mono);
+}
+.dark .cabinet-env :is(figcaption, pre) {
+  background: var(--mat);
+}
+.cabinet-env pre {
+  min-height: 178px;
+  padding: 20px 22px;
+  border-radius: 0 4px 4px 4px;
+  background: #0e2930;
+  color: #f3e3b3;
+  font: 400 0.9375rem / 1.65 var(--mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.cabinet-env pre b {
+  color: #9db7bb;
+  font-weight: 400;
+}
+.cabinet-list {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 40px;
+}
+.cabinet-list li {
+  padding-block: 13px 15px;
+  border-block-start: 1px solid var(--line);
+}
+.cabinet-list a {
+  font: 700 1.3125rem / 1.2 var(--display);
+}
+.cabinet-list p {
+  color: var(--muted);
+  font-size: 0.9375rem;
+  line-height: 1.4;
+}
+
+@media (max-width: 960px) {
+  .desk .rack {
+    padding-inline-end: 0;
+  }
+  .desk-tools {
+    position: static;
+    padding: 0 var(--side) 22px;
+  }
+  .desk .mat {
+    border-block-end: 0;
+  }
+  .desk .hook {
+    flex: 1 1 0;
+  }
+  .desk-strength,
+  .lock-head,
+  .notice > div,
+  .notice-head,
+  .try-head,
+  .try-result,
+  .cabinet > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .notice-made {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+}
+@media (max-width: 760px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding-block: 12px 24px;
+  }
+  .hero .tag {
+    width: 100%;
+  }
+  .desk-tools .btn:not(.desk-eye) {
+    flex: 1;
+  }
+  .desk-tools {
+    padding-block-end: 20px;
+  }
+  .lock-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    padding: 20px 18px 16px;
+  }
+  .lock-wide {
+    display: none;
+  }
+  .lock-slim {
+    display: block;
+    order: 1;
+  }
+  /* The same scale as the plate below, which is 650 units wide. */
+  .lock-pins {
+    max-width: calc(100% * 194 / 650);
+  }
+  .lock-caption-added {
+    order: 1;
+  }
+  .lock-choice > div {
+    display: grid;
+  }
+  .lock-choice label + label {
+    border-inline-start: 0;
+    border-block-start: 1.5px solid var(--on-brass);
+  }
+  .notice-sheet {
+    padding: 32px 18px 24px;
+  }
+  .notice-made .row > * {
+    flex: 1 1 100%;
+  }
+  .cabinet-list {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,106 @@
+"use client";
+
+import { Download, Printer } from "lucide-react";
+import { useState } from "react";
+import { qr, qrPath } from "@/engine/qr";
+import { type WifiProblem, wifiProblem, wifiText } from "@/engine/wifi";
+import { t } from "@/i18n";
+import { fileName, save } from "@/kit";
+import { useLocale } from "@/use-locale";
+import { Bolt } from "@/bench/controls";
+import { Characters } from "@/bench/Secret";
+import { usePrint } from "./usePrint";
+
+const PROBLEMS: Record<WifiProblem, string> = {
+  "no name": "Type the name of your network and the code appears here.",
+  "long name": "The name is too long. A network name can have at most 32 bytes.",
+  "short password": "A Wi-Fi password needs at least 8 characters. Cut a longer key.",
+  "long password": "A Wi-Fi password can have at most 63 characters. Cut a shorter key.",
+  "foreign characters": "A Wi-Fi password can only have the characters of an English keyboard.",
+};
+const INK = "#0e2930";
+
+function drawing(text: string): { side: number; path: string } {
+  return qrPath(qr(text, "M"));
+}
+
+function toSvg({ side, path }: { side: number; path: string }): Blob {
+  return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="#fff"/><path d="${path}" fill="${INK}"/></svg>\n`], { type: "image/svg+xml" });
+}
+
+async function toPng({ side, path }: { side: number; path: string }): Promise<Blob> {
+  const scale = Math.ceil(1200 / side);
+  const canvas = document.createElement("canvas");
+  canvas.width = side * scale;
+  canvas.height = side * scale;
+  const pen = canvas.getContext("2d");
+  if (!pen) throw new Error("no canvas");
+  pen.fillStyle = "#fff";
+  pen.fillRect(0, 0, canvas.width, canvas.height);
+  pen.scale(scale, scale);
+  pen.fillStyle = INK;
+  pen.fill(new Path2D(path));
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no picture"))), "image/png"));
+}
+
+/** A card for the fridge: guests scan it and are online. */
+export function WifiCard({ password, reveal }: { password: string; reveal: boolean }) {
+  useLocale();
+  const [name, setName] = useState("");
+  const [hidden, setHidden] = useState(false);
+  const { sheet, print } = usePrint();
+  const problem = wifiProblem({ name, password });
+  const code = problem ? null : drawing(wifiText({ name, password, hidden }));
+
+  const card = code ? (
+    <div className="wifi-card" data-user-content="">
+      <svg viewBox={`0 0 ${code.side} ${code.side}`} role="img" aria-label={t("QR code for the Wi-Fi network")} shapeRendering="crispEdges">
+        <path d={code.path} fill={INK} />
+      </svg>
+      <div>
+        <p className="wifi-name">{name}</p>
+        <p className="wifi-password" translate="no" dir="ltr">
+          {reveal ? <Characters text={password} /> : "•".repeat(password.length)}
+        </p>
+        <p>{t("Scan the code to join, or type the password.")}</p>
+      </div>
+    </div>
+  ) : null;
+
+  return (
+    <div className="wifi">
+      <div className="wifi-ask">
+        <div className="field">
+          <label htmlFor="network">Name of the network</label>
+          <input id="network" data-user-content="" dir="auto" value={name} spellCheck={false} autoComplete="off" autoCapitalize="off" placeholder="Pretty Fly for a Wi-Fi" aria-describedby="network-hint" onChange={(event) => setName(event.target.value)} />
+          <p id="network-hint" className="hint">
+            The key on the bench is the password. Enter the same one in your router. Neither is stored here.
+          </p>
+        </div>
+        <Bolt label="The network is hidden" checked={hidden} onChange={setHidden} />
+        {code ? (
+          <div className="row">
+            <button type="button" className="btn" onClick={() => print(card)}>
+              <Printer size={18} aria-hidden="true" />
+              <span>Print the card</span>
+            </button>
+            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} SVG`} onClick={() => save(toSvg(code), fileName(`${name} wifi`, "svg"), { next: [] })}>
+              <Download size={16} aria-hidden="true" />
+              SVG
+            </button>
+            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} PNG`} onClick={() => void toPng(code).then((blob) => save(blob, fileName(`${name} wifi`, "png"), { next: [] }))}>
+              <Download size={16} aria-hidden="true" />
+              PNG
+            </button>
+          </div>
+        ) : null}
+      </div>
+      {card ?? (
+        <div className="wifi-card" data-empty="">
+          <p role="status">{problem ? PROBLEMS[problem] : null}</p>
+        </div>
+      )}
+      {sheet}
+    </div>
+  );
+}

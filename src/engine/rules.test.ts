@@ -1,0 +1,225 @@
+import { describe, expect, it } from "vitest";
+import { DEFAULT_SYMBOLS, planPassword, type PasswordOptions, type SetId } from "./password";
+import { ready, sample } from "./plan.testing";
+import { describeSite, follow, lengthRange, readRules, siteRulesOf } from "./rules";
+
+/** What a text should be read as. Missing means: must not be reported. */
+interface Expected {
+  min?: number;
+  max?: number;
+  lower?: number;
+  upper?: number;
+  digits?: number;
+  symbols?: number;
+  off?: SetId[];
+  only?: string;
+  avoid?: string;
+  spaces?: true;
+  start?: "letter" | "upper";
+  run?: number;
+  distinct?: true;
+  kept?: string[];
+  open?: string[];
+}
+
+const sorted = (text: string) => [...text].sort().join("");
+
+function check(text: string, expected: Expected, source?: string) {
+  const { found, kept, open, unread } = readRules(text);
+  if (!found) throw new Error(`nothing understood in: ${text}`);
+  const read: Expected = {};
+  if (found.min !== null) read.min = found.min;
+  if (found.max !== null) read.max = found.max;
+  for (const id of ["lower", "upper", "digits", "symbols"] as const) if (found.need[id] > 0) read[id] = found.need[id];
+  const off = (["lower", "upper", "digits", "symbols"] as const).filter((id) => found.sets[id] === false);
+  if (off.length > 0) read.off = off;
+  if (found.symbols) read.only = sorted(found.symbols);
+  if (found.avoid) read.avoid = sorted(found.avoid);
+  if (found.spans.has("spaces")) read.spaces = true;
+  if (found.start !== "any") read.start = found.start;
+  if (found.run) read.run = found.run;
+  if (found.distinct) read.distinct = true;
+  if (kept.length > 0) read.kept = kept.map((fact) => fact.id);
+  if (open.length > 0) read.open = open.map((fact) => fact.id);
+  const wanted = { ...expected };
+  if (wanted.only) wanted.only = sorted(wanted.only);
+  if (wanted.avoid) wanted.avoid = sorted(wanted.avoid);
+  expect(read, text).toEqual(wanted);
+  expect(unread, text).toEqual([]);
+  if (source) expect(found.source, text).toBe(source);
+}
+
+describe("rules in English", () => {
+  const cases: [string, Expected][] = [
+    ["8 to 16 characters, at least one digit, no spaces", { min: 8, max: 16, digits: 1, spaces: true }],
+    ["Passwords must be 8 to 16 characters long, contain at least one digit and no spaces.", { min: 8, max: 16, digits: 1, spaces: true }],
+    ["At least 8 characters long, at least one uppercase letter, one lowercase letter, one number and one special character (!@#$%^&*).", { min: 8, upper: 1, lower: 1, digits: 1, symbols: 1, only: "!@#$%^&*" }],
+    ["Use 8 or more characters with a mix of letters, numbers & symbols", { min: 8, lower: 1, digits: 1, symbols: 1 }],
+    ["8+ characters, 1 uppercase, 1 symbol", { min: 8, upper: 1, symbols: 1 }],
+    ["- 12+ chars\n- Mixed case\n- No whitespace\n- Max 64", { min: 12, max: 64, lower: 1, upper: 1, spaces: true }],
+    ["1. At least 8 characters\n2. One digit\n3) One symbol", { min: 8, digits: 1, symbols: 1 }],
+    ["≥ 12 characters, ≤ 128 characters", { min: 12, max: 128 }],
+    ["Minimum length: 8. Maximum length: 64.", { min: 8, max: 64 }],
+    ["Minimum 8 characters, maximum 16. At least 1 number. No spaces. Don't use & or <", { min: 8, max: 16, digits: 1, spaces: true, avoid: "&<" }],
+    ["Must be 8 characters or longer", { min: 8 }],
+    ["Must be more than 7 and less than 21 characters", { min: 8, max: 20 }],
+    ["Cannot be longer than 20 characters", { max: 20 }],
+    ["The password must be at least\n8 characters long", { min: 8 }],
+    ["at least 2 digits, 2 capital letters and 2 special characters. Allowed special characters: ! @ # $ % - _", { digits: 2, upper: 2, symbols: 2, only: "!@#$%-_" }],
+    ["must contain at least one numeric digit, one uppercase and one lowercase letter", { digits: 1, upper: 1, lower: 1 }],
+    ["Must include at least one of these special characters: @ $ ! % * ? &", { symbols: 1, only: "@$!%*?&" }],
+    ["include 3 of 4: uppercase, lowercase, number, symbol", { upper: 1, lower: 1, digits: 1, symbols: 1, kept: ["kinds"] }],
+    ["Between 10 and 20 characters. Only letters and numbers are allowed. Must start with a letter.", { min: 10, max: 20, off: ["symbols"], start: "letter" }],
+    ["Alphanumeric characters only, 6-12 characters", { min: 6, max: 12, off: ["symbols"] }],
+    ["Allowed: letters, numbers, . - _", { only: ".-_" }],
+    ["can only contain letters (a-z, A-Z), numbers (0-9) and the special characters !@#$%^&*", { only: "!@#$%^&*" }],
+    ["No special characters except - and _", { only: "-_" }],
+    ["Special characters are not allowed. Cannot begin with a number.", { off: ["symbols"], start: "letter" }],
+    ["Your password can't contain spaces or these characters: \\ / : * ? \" < > |", { spaces: true, avoid: '\\/:*?"<>|' }],
+    ["may not contain the characters <, >, or &.", { avoid: "<>&" }],
+    ["It cannot contain:\n- spaces\n- your username\n- the symbols < > &", { spaces: true, avoid: "<>&", kept: ["personal"] }],
+    ["Must not contain more than 2 consecutive identical characters", { run: 2 }],
+    ["Must not contain three identical characters in a row", { run: 2 }],
+    ["No more than 2 identical characters in a row (e.g., 111 not allowed)", { run: 2 }],
+    ["Do not use the same character more than three times in a row", { run: 3 }],
+    ["No repeated characters", { distinct: true }],
+    ["should have at least 5 different characters", { distinct: true }],
+    ["No sequences such as 1234 or abcd.", { open: ["sequences"] }],
+    ["Must be exactly 4 digits", { min: 4, max: 4, off: ["lower", "upper", "symbols"] }],
+    ["Must be 6 to 8 digits", { min: 6, max: 8, off: ["lower", "upper", "symbols"] }],
+    ["Cannot start or end with a space", { spaces: true }],
+    ["Passwords expire after 90 days. You may not reuse any of your last 5 passwords.", { kept: ["earlier", "other"] }],
+    ["Do not use your name, date of birth or any dictionary word.", { kept: ["personal", "words"] }],
+    ["at least 15 characters OR at least 8 characters including a number and a lowercase letter", { min: 15, digits: 1, lower: 1 }],
+    [
+      "Not contain the user's account name or parts of the user's full name that exceed two consecutive characters\nBe at least six characters in length\nContain characters from three of the following four categories:\nEnglish uppercase characters (A through Z)\nEnglish lowercase characters (a through z)\nBase 10 digits (0 through 9)\nNon-alphabetic characters (for example, !, $, #, %)",
+      { min: 6, upper: 1, lower: 1, digits: 1, symbols: 1, only: "!$#%", kept: ["kinds", "personal"] },
+    ],
+  ];
+  it.each(cases)("%s", (text, expected) => check(text, expected, "en"));
+});
+
+describe("rules in other languages", () => {
+  const cases: [string, string, Expected][] = [
+    ["fr", "Le mot de passe doit contenir entre 8 et 16 caractères, au moins un chiffre, une majuscule et pas d’espaces.", { min: 8, max: 16, digits: 1, upper: 1, spaces: true }],
+    ["fr", "Ne peut pas contenir plus de 2 caractères identiques consécutifs. Uniquement des lettres et des chiffres.", { run: 2, off: ["symbols"] }],
+    ["fr", "Longueur : 8 à 20 caractères. Caractères spéciaux autorisés : - _ . !", { min: 8, max: 20, only: "-_.!" }],
+    ["de", "Das Passwort muss mindestens 8 Zeichen lang sein und Groß- und Kleinbuchstaben sowie eine Zahl enthalten. Leerzeichen sind nicht erlaubt.", { min: 8, upper: 1, lower: 1, digits: 1, spaces: true }],
+    ["de", "Mind. 8 Zeichen, max. 20 Zeichen, inkl. 1 Ziffer; nicht mehr als 2 gleiche Zeichen hintereinander", { min: 8, max: 20, digits: 1, run: 2 }],
+    ["de", "Mindestens 10, höchstens 32 Zeichen, mindestens ein Sonderzeichen (z. B. !, ?, #). Muss mit einem Buchstaben beginnen.", { min: 10, max: 32, symbols: 1, only: "!?#", start: "letter" }],
+    ["es", "La contraseña debe tener entre 8 y 15 caracteres, al menos una letra mayúscula, una minúscula y un número. No se permiten espacios.", { min: 8, max: 15, upper: 1, lower: 1, digits: 1, spaces: true }],
+    ["it", "La password deve essere lunga almeno 8 caratteri e contenere almeno una lettera maiuscola, un numero e un carattere speciale. Non sono ammessi spazi.", { min: 8, upper: 1, digits: 1, symbols: 1, spaces: true }],
+    ["pt", "Tenha de 8 a 12 caracteres, sem espaços e sem caracteres especiais.", { min: 8, max: 12, spaces: true, off: ["symbols"] }],
+    ["nl", "Tussen 8 en 20 tekens. Minimaal 1 cijfer, 1 hoofdletter en 1 speciaal teken. Mag niet beginnen met een cijfer.", { min: 8, max: 20, digits: 1, upper: 1, symbols: 1, start: "letter" }],
+  ];
+  it.each(cases)("%s: %s", (language, text, expected) => check(text, expected, language));
+});
+
+describe("rules for machines", () => {
+  it("reads Apple's passwordrules", () => {
+    check("minlength: 12; maxlength: 24; required: lower; required: upper; required: digit; allowed: [-_.!]; max-consecutive: 2;", { min: 12, max: 24, lower: 1, upper: 1, digits: 1, only: "-_.!", run: 2 }, "passwordrules");
+    check("minlength: 20; required: lower; required: digit;", { min: 20, lower: 1, digits: 1, off: ["upper", "symbols"] }, "passwordrules");
+  });
+
+  it("reads common regular expressions", () => {
+    check("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,}$", { min: 8, lower: 1, upper: 1, digits: 1, symbols: 1, only: "@$!%*?&", spaces: true }, "regex");
+    check("/^(?=.{8,16}$)(?!.*\\s)(?=.*[0-9]).*$/", { min: 8, max: 16, digits: 1, spaces: true }, "regex");
+    check("^[A-Za-z][A-Za-z0-9_]{7,14}$", { min: 8, max: 15, only: "_", spaces: true, start: "letter" }, "regex");
+    check("^(?=(?:.*[A-Z]){2})(?=.*[^A-Za-z0-9])(?!.*(.)\\1{2}).{12,}$", { min: 12, upper: 2, symbols: 1, run: 2 }, "regex");
+    check("^(?!.*[<>&]).{8,64}$", { min: 8, max: 64, avoid: "<>&" }, "regex");
+  });
+
+  it("makes passwords that the expression itself accepts", () => {
+    for (const source of ["^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[@$!%*?&])[A-Za-z\\d@$!%*?&]{8,24}$", "^[A-Za-z][A-Za-z0-9_]{7,14}$", "^(?!.*(.)\\1)(?=(?:.*\\d){3}).{10,16}$"]) {
+      const { found } = readRules(source);
+      if (!found) throw new Error(source);
+      for (const password of sample(planPassword(follow(found, base)), 300)) expect(password).toMatch(new RegExp(source));
+    }
+  });
+});
+
+const base: PasswordOptions = {
+  length: 20,
+  lower: true,
+  upper: true,
+  digits: true,
+  symbols: true,
+  symbolSet: DEFAULT_SYMBOLS,
+  excludeLookalikes: false,
+  requireEach: true,
+  noRepeats: false,
+  site: null,
+};
+
+describe("settings that follow", () => {
+  it("aims at 20 characters within the limits of the site", () => {
+    const lengthFor = (text: string) => {
+      const { found } = readRules(text);
+      return found ? follow(found, base).length : 0;
+    };
+    expect(lengthFor("8 to 16 characters")).toBe(16);
+    expect(lengthFor("8 to 64 characters")).toBe(20);
+    expect(lengthFor("at least 25 characters")).toBe(25);
+    expect(lengthFor("at least 8 characters")).toBe(20);
+    expect(lengthFor("up to 255 characters")).toBe(20);
+  });
+
+  it("keeps the generator inside its own limits", () => {
+    const { found } = readRules("at most 255 characters");
+    if (!found) throw new Error("not understood");
+    expect(siteRulesOf(found).max).toBe(255);
+    expect(lengthRange(siteRulesOf(found))).toEqual({ min: 4, max: 128 });
+    expect(lengthRange(null)).toEqual({ min: 4, max: 128 });
+  });
+
+  it("can say later which rules are in force, without the text", () => {
+    const { found } = readRules("8 to 16 characters, at least one digit, no spaces, no \" or \\");
+    if (!found) throw new Error("not understood");
+    expect(describeSite(siteRulesOf(found)).map(({ label, value }) => `${label}: ${value}`)).toEqual(["Length: 8 to 16", "Digits: at least 1", 'Characters not allowed: "\\']);
+    const { found: open } = readRules("at least one symbol");
+    if (!open) throw new Error("not understood");
+    expect(describeSite(siteRulesOf(open)).map((fact) => fact.id)).toEqual(["symbols"]);
+  });
+
+  it("makes passwords that keep every rule of a long list", () => {
+    const { found } = readRules("10 to 14 characters. At least 2 digits and 2 capital letters. Only these special characters: ! - _. Must start with a letter. No more than 2 identical characters in a row. No spaces.");
+    if (!found) throw new Error("not understood");
+    const options = follow(found, { ...base, symbols: false });
+    expect(options.length).toBe(14);
+    for (const password of sample(planPassword(options), 400)) {
+      expect(password).toMatch(/^[a-zA-Z][a-zA-Z0-9!\-_]{13}$/);
+      expect(password.match(/[0-9]/g)?.length).toBeGreaterThanOrEqual(2);
+      expect(password.match(/[A-Z]/g)?.length).toBeGreaterThanOrEqual(2);
+      expect(password).not.toMatch(/(.)\1\1/);
+    }
+    expect(ready(planPassword(options)).explain.join(" ")).toContain("the site's rules");
+  });
+});
+
+describe("text that is not a rule", () => {
+  it("does not invent anything", () => {
+    for (const text of ["", "Pick something you can remember!", "Le chat est sur la table.", "パスワードは8文字以上", "hunter2"]) expect(readRules(text).found, text).toBeNull();
+  });
+
+  it("says which passage was not understood", () => {
+    const { found, unread } = readRules("At least 8 characters. Contact us at 555 1234.");
+    expect(found?.min).toBe(8);
+    expect(unread).toHaveLength(1);
+    expect(unread[0]).toContain("555 1234");
+  });
+
+  it("marks where in the text each rule stands", () => {
+    const text = "Your password needs at least one digit and 8–16 characters.";
+    const places = readRules(text).followed.map((fact) => [fact.id, ...fact.spans.map((span) => text.slice(span.from, span.to))]);
+    expect(places).toEqual([
+      ["length", "8–16 characters"],
+      ["digits", "needs at least one digit"],
+    ]);
+  });
+
+  it("stays quick for long and odd texts", () => {
+    const started = performance.now();
+    for (const text of ["at least 8 characters and ".repeat(400), "(".repeat(4000), "!@# ".repeat(1000), "a-z".repeat(1300), "(?=".repeat(1200)]) readRules(text);
+    expect(performance.now() - started).toBeLessThan(3000);
+  });
+});

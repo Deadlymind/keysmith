@@ -1,0 +1,368 @@
+// The main journeys through Keysmith: cutting a key, changing it, taking it along, and what is
+// kept afterwards. The secrets are random, so the tests compare what is on screen with what comes out.
+import { execFileSync } from "node:child_process";
+import { chmodSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { parseEnv } from "node:util";
+import AxeBuilder from "@axe-core/playwright";
+import { type Download, expect, type Page, test } from "@playwright/test";
+import { overflow, settle, shoot, sizes, watch } from "./site";
+
+const secretOf = async (page: Page) => (await page.getByTestId("secret").locator(".secret").textContent()) ?? "";
+const clipboard = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+const stored = (page: Page) => page.evaluate(() => JSON.stringify(Object.entries(localStorage)));
+const stop = (page: Page) => page.getByRole("slider");
+const dock = (page: Page) => page.locator(".dock");
+/** A kind of key on the rail. The radio itself is invisible, its label is not. */
+const take = (page: Page, name: string) => page.locator(".hook").filter({ hasText: name }).click();
+const contents = async (download: Download) => readFileSync(await download.path(), "utf8");
+
+async function open(page: Page, address = "/generator/") {
+  await page.goto(address);
+  await settle(page);
+  await expect(page.locator(".stage").first()).toBeVisible();
+}
+async function saving(page: Page, press: () => Promise<void>): Promise<Download> {
+  const [download] = await Promise.all([page.waitForEvent("download"), press()]);
+  return download;
+}
+const serious = async (page: Page) => {
+  const { violations } = await new AxeBuilder({ page }).analyze();
+  return violations.filter(({ impact }) => impact === "serious" || impact === "critical").map((found) => `${found.id}: ${found.nodes[0]?.target.join(" ")} ${found.nodes[0]?.any[0]?.message ?? ""}`);
+};
+
+test("cuts a key, changes it, takes it back, saves it and keeps only the settings", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const first = await secretOf(page);
+  expect(first).toHaveLength(20);
+
+  await stop(page).focus();
+  for (let press = 0; press < 4; press += 1) await page.keyboard.press("ArrowRight");
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", "24");
+  const longer = await secretOf(page);
+  expect(longer).toHaveLength(24);
+
+  await page.keyboard.press("ControlOrMeta+z");
+  expect(await secretOf(page)).toBe(first);
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  expect(await secretOf(page)).toBe(longer);
+
+  await page.locator(".plate").filter({ hasText: "Symbols" }).click();
+  await expect.poll(() => secretOf(page)).toMatch(/^[A-Za-z0-9]{24}$/);
+  const plain = await secretOf(page);
+
+  await dock(page).getByRole("button", { name: /^Copy/ }).click();
+  await expect(page.locator(".k-toast")).toContainText("Copied to clipboard");
+  expect(await clipboard(page)).toBe(plain);
+  await expect(page.locator(".clipboard-bar")).toContainText(/Clipboard will be cleared in \d+ s/);
+  await shoot(page, "generator-copied");
+
+  const file = await saving(page, () => page.keyboard.press("ControlOrMeta+s"));
+  expect(file.suggestedFilename()).toMatch(/^keysmith-\d{8}-\d{4}\.txt$/);
+  expect(await contents(file)).toBe(`${plain}\n`);
+
+  expect(await stored(page)).not.toContain(plain);
+  await page.reload();
+  await settle(page);
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", "24");
+  await expect(page.locator(".plate").filter({ hasText: "Symbols" }).getByRole("checkbox")).not.toBeChecked();
+  const next = await secretOf(page);
+  expect(next).toMatch(/^[A-Za-z0-9]{24}$/);
+  expect(next).not.toBe(plain);
+  expect(problems).toEqual([]);
+});
+
+test("follows the rules of a website", async ({ page }) => {
+  await open(page);
+  const field = page.getByLabel("Paste the site’s password rules");
+  await field.fill("8 to 16 characters, at least one digit, no spaces");
+  await expect(stop(page)).toHaveAttribute("aria-valuemax", "16");
+  await expect(stop(page)).toHaveAttribute("aria-valuemin", "8");
+  await expect(page.getByTestId("understood")).toContainText("8 to 16");
+  expect(await secretOf(page)).toMatch(/^(?=.*\d)\S{16}$/);
+  await shoot(page, "generator-rules");
+
+  // The end of the ruler is where the site draws the line.
+  await stop(page).focus();
+  await page.keyboard.press("ArrowRight");
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", "16");
+
+  // The text of the rules is not kept, what follows from them is.
+  await page.reload();
+  await settle(page);
+  await expect(stop(page)).toHaveAttribute("aria-valuemax", "16");
+  expect(await stored(page)).not.toContain("no spaces");
+  await page.getByRole("button", { name: "Drop these rules" }).click();
+  await expect(stop(page)).toHaveAttribute("aria-valuemax", "128");
+});
+
+test("makes secrets that other programs accept", async ({ page }) => {
+  test.setTimeout(90_000);
+  await open(page, "/generator/?make=env");
+  await expect(page).toHaveURL(/\/generator\/$/);
+  await expect(page.locator(".file pre")).toContainText("SESSION_SECRET=");
+  await shoot(page, "generator-env");
+  const env = await saving(page, () => dock(page).getByRole("button", { name: /^Save/ }).click());
+  expect(env.suggestedFilename()).toBe("secrets.env");
+  const lines = parseEnv(await contents(env));
+  expect(Object.keys(lines)).toEqual(["SESSION_SECRET", "DATABASE_PASSWORD", "API_TOKEN"]);
+  expect(lines.SESSION_SECRET).toMatch(/^[0-9a-f]{64}$/);
+  expect(await stored(page)).not.toContain(lines.SESSION_SECRET);
+
+  await page.locator(".kinds label").filter({ hasText: "API token" }).click();
+  await expect.poll(() => secretOf(page)).toMatch(/^acme_live_[0-9A-Za-z]{42}$/);
+  await shoot(page, "generator-token");
+
+  await page.locator(".kinds label").filter({ hasText: "SSH key pair" }).click();
+  await expect(page.locator(".file pre").first()).toContainText("ssh-ed25519 ");
+  await page.getByLabel("Comment").fill("teapot-server");
+  await expect(page.locator(".file pre").first()).toContainText("teapot-server");
+  await shoot(page, "generator-ssh");
+  const keyFile = await saving(page, () => dock(page).getByRole("button", { name: /^Save/ }).click());
+  expect(keyFile.suggestedFilename()).toBe("id_ed25519");
+  const shown = ((await page.locator(".file pre").first().textContent()) ?? "").trim();
+  // OpenSSH itself has the last word: it works out the public half from the private one.
+  const own = path.join(mkdtempSync(path.join(tmpdir(), "keysmith-")), "id_ed25519");
+  await keyFile.saveAs(own);
+  chmodSync(own, 0o600);
+  expect(execFileSync("ssh-keygen", ["-y", "-f", own], { encoding: "utf8" }).trim()).toBe(shown);
+
+  for (const [name, start] of [["WireGuard keys", ""], ["age key pair", "age1"]]) {
+    await page.locator(".kinds label").filter({ hasText: name }).click();
+    await expect(page.locator(".file pre").first()).toHaveText(new RegExp(`^${start}\\S+\\s*$`));
+    await shoot(page, `generator-${name.split(" ")[0].toLowerCase()}`);
+  }
+});
+
+test("shows every kind of key", async ({ page }) => {
+  await open(page);
+  for (const [name, pattern] of [
+    ["Passphrase", /^[a-z-]+(-[a-z-]+){5,}$/],
+    ["PIN", /^\d{6}$/],
+    ["Pronounceable", /^[A-Z][a-z]{13}\d\d$/],
+    ["Pattern", /^[A-Z][a-z]{2}-\d{3}-[^\w\s]{2}-/],
+  ] as const) {
+    await take(page, name);
+    await expect.poll(() => secretOf(page)).toMatch(pattern);
+    await settle(page, 400);
+    await shoot(page, `generator-${name.toLowerCase()}`);
+    expect(await serious(page), name).toEqual([]);
+  }
+  await page.getByLabel("One sign for every place").fill("---");
+  await expect(page.getByRole("alert").first()).toContainText("Nothing in this pattern is left to chance");
+  await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
+  await shoot(page, "generator-problem");
+});
+
+test("looks up words for real dice", async ({ page }) => {
+  await open(page, "/generator/?make=dice");
+  await page.getByLabel("Or type the numbers").fill("11111 66666");
+  await expect(page.locator(".standing").first()).toContainText("abacus");
+  expect(await secretOf(page)).toBe("abacus-zoom");
+  await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
+  await page.getByRole("button", { name: "3", exact: true }).click();
+  await shoot(page, "generator-dice");
+  for (let roll = 0; roll < 19; roll += 1) await page.getByRole("button", { name: "3", exact: true }).click();
+  await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeEnabled();
+  expect((await secretOf(page)).split("-")).toHaveLength(6);
+});
+
+test("opens its drawers", async ({ page }) => {
+  await open(page);
+  const text = await secretOf(page);
+  const drawers = page.locator(".drawers");
+  await expect(drawers.locator(".spelled li")).toHaveCount(text.length);
+  await drawers.scrollIntoViewIfNeeded();
+  await expect(dock(page).locator(".dock-secret")).toContainText(text);
+  await shoot(page, "drawer-read");
+
+  await page.getByRole("tab", { name: "Read it out" }).press("ArrowRight");
+  await page.getByLabel("How many").fill("500");
+  await page.getByRole("button", { name: "Generate 500" }).click();
+  await expect(page.getByTestId("bulk-count")).toContainText("500 generated");
+  const table = await contents(await saving(page, () => page.getByRole("button", { name: "Save .csv" }).click()));
+  expect(table.trim().split("\r\n")).toHaveLength(501);
+  await shoot(page, "drawer-bulk");
+
+  await page.getByRole("tab", { name: "Wi-Fi card" }).click();
+  await page.getByLabel("Name of the network").fill("Pretty Fly for a Wi-Fi");
+  await expect(page.getByRole("img", { name: "QR code for the Wi-Fi network" })).toBeVisible();
+  await shoot(page, "drawer-wifi");
+  const picture = await contents(await saving(page, () => page.getByRole("button", { name: "Save SVG" }).click()));
+  expect(picture).toContain("<svg");
+
+  await dock(page).getByRole("button", { name: /^New key/ }).click();
+  await page.getByRole("tab", { name: "Session history" }).click();
+  await expect(page.getByTestId("visit").getByRole("listitem")).toHaveCount(1);
+  await expect(page.getByTestId("visit")).toContainText(text);
+  await shoot(page, "drawer-visit");
+  expect(await serious(page)).toEqual([]);
+});
+
+test("hides everything at once", async ({ page }) => {
+  await open(page);
+  const text = await secretOf(page);
+  await page.keyboard.press("h");
+  await expect(page.getByTestId("secret")).toContainText("Hidden, 20 characters");
+  expect(await page.locator("main").innerText()).not.toContain(text);
+  await shoot(page, "generator-hidden");
+  await page.keyboard.press("h");
+  expect(await secretOf(page)).toBe(text);
+});
+
+test("checks a password without keeping it", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const before = await secretOf(page);
+  await page.locator(".hook").filter({ hasText: "Check a password" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check a password");
+  await expect(page.getByTestId("checker-empty")).toBeVisible();
+  await shoot(page, "check-empty");
+  const field = page.getByLabel("Password to check");
+  await field.fill("Tr0ub4dor1999qwerty");
+  await expect(page.getByTestId("checker-segments")).toContainText("Hidden");
+  await page.getByRole("button", { name: "Show what you typed" }).click();
+  await expect(page.getByTestId("checker-segments")).toContainText("qwerty");
+  await settle(page, 300);
+  await shoot(page, "check-typed");
+  expect(await serious(page)).toEqual([]);
+  expect(await stored(page)).not.toContain("Tr0ub4dor");
+
+  // The key on the bench is still there, the typed one is not.
+  await take(page, "Password");
+  await expect.poll(() => secretOf(page)).toBe(before);
+  await page.locator(".hook").filter({ hasText: "Check a password" }).click();
+  await expect(field).toHaveValue("");
+  expect(problems).toEqual([]);
+});
+
+test("works by keyboard from the home page to the generator", async ({ page }) => {
+  await open(page, "/");
+  await stop(page).focus();
+  await page.keyboard.press("Home");
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", "4");
+  await page.keyboard.press("PageUp");
+  await page.keyboard.press("ArrowUp");
+  const count = Number(await stop(page).getAttribute("aria-valuenow"));
+  const text = await secretOf(page);
+  expect(text).toHaveLength(count);
+  await shoot(page, "home-short");
+  const link = page.getByRole("link", { name: "Open this key in the generator" });
+  await link.focus();
+  await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/generator\//);
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", String(count));
+  expect(await secretOf(page)).toBe(text);
+});
+
+test("cuts to length by dragging", async ({ page }) => {
+  await open(page, "/");
+  const box = await stop(page).locator(".stop-tag").boundingBox();
+  if (!box) throw new Error("no stop");
+  const from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(from.x, from.y);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 180, from.y, { steps: 6 });
+  await page.mouse.up();
+  const count = Number(await stop(page).getAttribute("aria-valuenow"));
+  expect(count).toBeGreaterThan(22);
+  expect(await secretOf(page)).toHaveLength(count);
+  await settle(page, 400);
+  await shoot(page, "home-dragged");
+});
+
+test("explains itself on the home page", async ({ page }) => {
+  await open(page, "/");
+  const lock = page.locator(".lock");
+  await expect(lock.getByTestId("lock-count")).toHaveText((94n ** 8n * 7776n).toLocaleString("en-US"));
+  await lock.locator("label").filter({ hasText: "One more symbol" }).click();
+  await expect(lock.getByTestId("lock-count")).toHaveText((94n ** 9n).toLocaleString("en-US"));
+  await lock.scrollIntoViewIfNeeded();
+  await shoot(page, "home-lock-symbol");
+
+  const notice = page.locator(".notice");
+  await notice.getByLabel("Password rules of the site").fill("Exactly 12 characters. Letters and digits only.");
+  await expect(notice.getByTestId("made")).toHaveText(/^[A-Za-z0-9]{12}$/);
+  const made = await notice.getByTestId("made").textContent();
+  await notice.scrollIntoViewIfNeeded();
+  await shoot(page, "home-notice-changed");
+  await notice.getByRole("link", { name: "Use these rules in the generator" }).click();
+  await expect(page).toHaveURL(/\/generator\//);
+  expect(await secretOf(page)).toBe(made);
+
+  await page.goto("/");
+  await settle(page);
+  await page.locator(".try").getByRole("button", { name: "qwertyuiop" }).click();
+  await expect(page.getByTestId("try-word")).toHaveText("Very weak");
+  await page.locator(".try").getByRole("link", { name: "See the whole check" }).click();
+  await expect(page.getByLabel("Password to check")).toHaveValue("qwertyuiop");
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: sizes.phone, hasTouch: true, isMobile: true });
+
+  test("cuts, copies and keeps the settings", async ({ page }) => {
+    const problems = watch(page);
+    await open(page);
+    await shoot(page, "phone-generator");
+    expect(await secretOf(page)).toHaveLength(20);
+    const box = await page.locator('.drawing[data-size="slim"] .stop-tag').boundingBox();
+    if (!box) throw new Error("no stop");
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(box.x - 60, box.y + box.height / 2, { steps: 5 });
+    await page.mouse.up();
+    const count = Number(await page.getByRole("slider").getAttribute("aria-valuenow"));
+    expect(count).toBeLessThan(18);
+    const text = await secretOf(page);
+    expect(text).toHaveLength(count);
+    await dock(page).getByRole("button", { name: /^Copy/ }).tap();
+    expect(await clipboard(page)).toBe(text);
+    await page.getByRole("button", { name: "Keep it" }).tap();
+    await dock(page).getByRole("button", { name: "Undo" }).tap();
+    await expect(page.getByRole("slider")).toHaveAttribute("aria-valuenow", "20");
+    await page.locator(".panels").scrollIntoViewIfNeeded();
+    await page.mouse.wheel(0, 700);
+    await settle(page, 500);
+    await expect(dock(page).locator(".dock-secret")).toBeVisible();
+    await shoot(page, "phone-generator-settings");
+    await page.getByRole("tab", { name: "Wi-Fi card" }).tap();
+    await page.getByLabel("Name of the network").fill("Pretty Fly for a Wi-Fi");
+    await settle(page, 300);
+    await shoot(page, "phone-drawer-wifi");
+    expect(await overflow(page)).toEqual([]);
+
+    await take(page, "Passphrase");
+    await page.evaluate(() => scrollTo(0, 0));
+    await settle(page, 500);
+    await shoot(page, "phone-passphrase");
+    expect(await overflow(page)).toEqual([]);
+    await page.reload();
+    await settle(page);
+    expect((await secretOf(page)).length).toBeGreaterThan(20);
+    await shoot(page, "phone-passphrase-whole", true);
+    expect(problems).toEqual([]);
+  });
+
+  test("fits a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    for (const [address, name] of [["/", "narrow-home"], ["/generator/", "narrow-generator"], ["/generator/?make=ssh", "narrow-ssh"], ["/generator/?tab=check", "narrow-check"]]) {
+      await page.goto(address);
+      await settle(page, 700);
+      await shoot(page, name);
+      expect(await overflow(page), address).toEqual([]);
+    }
+  });
+});
+
+test("fits a small laptop", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 720 });
+  for (const [address, name] of [["/", "laptop-home"], ["/generator/", "laptop-generator"]]) {
+    await page.goto(address);
+    await settle(page, 700);
+    await shoot(page, name);
+    expect(await overflow(page), address).toEqual([]);
+  }
+});

@@ -1,0 +1,98 @@
+/* Questions, answers and the privacy policy */
+.subject {
+  display: grid;
+  grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.3fr);
+  gap: 16px 64px;
+  margin-block-start: clamp(36px, 5vw, 64px);
+  padding-block-start: 22px;
+  border-block-start: 4px solid var(--brass);
+}
+.subject > h2 {
+  font-size: clamp(1.625rem, 1.3rem + 1.1vw, 2.25rem);
+  line-height: 1.05;
+}
+.subject details {
+  border-block-end: 1px solid var(--line);
+}
+.subject summary {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 20px;
+  align-items: center;
+  padding-block: 14px;
+  list-style: none;
+}
+.subject details:first-child summary {
+  padding-block-start: 4px;
+}
+.subject summary::-webkit-details-marker {
+  display: none;
+}
+/* A keyhole that turns when it is opened. */
+.subject summary::after {
+  content: "";
+  width: 26px;
+  height: 26px;
+  border: 2px solid var(--ink);
+  border-radius: 50%;
+  background: linear-gradient(var(--ink), var(--ink)) center / 4px 12px no-repeat;
+  transition: rotate 180ms ease-out;
+}
+.subject details[open] summary::after {
+  rotate: 90deg;
+  background-color: var(--brass);
+}
+.subject summary h3 {
+  font: 600 1.1875rem / 1.35 var(--sans);
+}
+.subject details p {
+  max-width: 68ch;
+  padding-block: 0 20px;
+}
+.prose {
+  display: grid;
+  gap: 14px;
+}
+.prose p {
+  max-width: 68ch;
+}
+.clear-saved {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 22px;
+  margin-block-start: 6px;
+  padding: 18px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 6px;
+  background: var(--panel);
+}
+.page-end {
+  margin-block-start: 48px;
+}
+@media (max-width: 760px) {
+  .subject {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* An address that leads nowhere */
+.lost {
+  display: grid;
+  gap: 18px;
+  justify-items: start;
+}
+.lost h1 {
+  max-width: 11em;
+}
+.lost p {
+  max-width: 46ch;
+  font-size: 1.1875rem;
+}
+.lost svg {
+  width: min(100%, 620px);
+  margin-block: 14px;
+}
+.lost .ld-missing {
+  margin: 0;
+}
