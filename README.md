@@ -63,4 +63,4 @@ Texts are written in English in the source. The translations are in `public/loca
 
 ## Credits
 
-The passphrases use the [EFF Large Wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) by the Electronic Frontier Foundation, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/), unchanged. Typefaces: Rokkitt, Inclusive Sans and Atkinson Hyperlegible Mono, under the SIL Open Font License.
+The passphrases use the [EFF Large Wordlist](https://www.eff.org/deeplinks/2016/07/new-wordlists-random-passphrases) by the Electronic Frontier Foundation, [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/), unchanged. Typefaces: Rokkitt, Inclusive Sans and Atkinson Hyperlegible Mono under the [SIL Open Font License](https://openfontlicense.org), and Roboto Slab for Cyrillic headings under the [Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0).

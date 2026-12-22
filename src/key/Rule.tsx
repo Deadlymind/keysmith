@@ -12,6 +12,8 @@ export interface Slider {
   text: string;
   /** From this length on the key deserves another word: "Strong" from 11 characters. */
   marks: readonly { count: number; label: string }[];
+  /** There is a key that has earned one of these words. */
+  rated: boolean;
   /** What the site accepts, if it said so. */
   allowed: { min: number; max: number } | null;
   onChange: (count: number) => void;
@@ -34,7 +36,7 @@ function numbersOn({ min, max }: Scale, place: (count: number) => number, room: 
 
 /** The ruler at the edge of the bench, and the stop that sets how long the key is cut. */
 export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slider; hostRef: RefObject<HTMLDivElement | null> }) {
-  const { scale, value, label, text, marks, allowed, onChange, field } = slider;
+  const { scale, value, label, text, marks, rated, allowed, onChange, field } = slider;
   const { size, width, x, y, half, hanging, height, floor } = layout;
   const { min, max } = allowed ?? scale;
   const wide = size === "wide";
@@ -127,7 +129,7 @@ export function Rule({ layout, slider, hostRef }: { layout: Layout; slider: Slid
 
   // The rating of this key is always named, even where that takes the room of its neighbours.
   const starts = marks.map((mark) => placeOf(Math.max(scale.min, mark.count)));
-  const now = marks.findLastIndex((mark) => value >= mark.count);
+  const now = rated ? marks.findLastIndex((mark) => value >= mark.count) : -1;
   const room = wide ? 130 : 76;
   const flipped = now >= 0 && x + starts[now] + room > width;
   const taken = now < 0 ? [0, 0] : flipped ? [starts[now] - 2 * room, starts[now]] : [starts[now], starts[now] + room];

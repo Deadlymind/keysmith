@@ -1,14 +1,14 @@
 "use client";
 
+import { useRef } from "react";
 import { effWords } from "@/engine/eff-wordlist";
 import { EXTRA_SYMBOLS, SEPARATORS, type WordCase } from "@/engine/passphrase";
+import { MAX_MASK, PATTERN_SIGNS } from "@/engine/pattern";
 import type { LetterCase } from "@/engine/pronounceable";
-import { PATTERN_SIGNS } from "@/engine/pattern";
 import type { Settings } from "@/engine/settings";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Bolt, type Option, Select, WithSigns } from "@/bench/controls";
-import { useRef } from "react";
 
 type Change = (next: Settings, label?: string) => void;
 interface Props {
@@ -115,6 +115,7 @@ export function PatternSettings({ settings, onChange }: Props) {
     const input = field.current;
     const from = input?.selectionStart ?? mask.length;
     const to = input?.selectionEnd ?? from;
+    if (mask.length - (to - from) + sign.length > MAX_MASK) return;
     write(mask.slice(0, from) + sign + mask.slice(to));
     requestAnimationFrame(() => {
       input?.focus();
@@ -127,7 +128,7 @@ export function PatternSettings({ settings, onChange }: Props) {
         <h2 id="pattern">Pattern</h2>
         <div className="field">
           <label htmlFor="mask">One sign for every place</label>
-          <input ref={field} id="mask" className="mono large" dir="ltr" translate="no" value={mask} maxLength={200} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" aria-describedby="mask-hint" onChange={(event) => write(event.target.value, "mask")} />
+          <input ref={field} id="mask" className="mono large" dir="ltr" translate="no" value={mask} maxLength={MAX_MASK} spellCheck={false} autoComplete="off" autoCorrect="off" autoCapitalize="off" aria-describedby="mask-hint" onChange={(event) => write(event.target.value, "mask")} />
           <p id="mask-hint" className="hint">
             Anything that is not in the list stays as it is. A backslash takes the meaning from the next sign.
           </p>

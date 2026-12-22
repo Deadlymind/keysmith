@@ -45,6 +45,7 @@ export function BenchKey({ bench, alive }: { bench: Bench; alive: boolean }) {
             text: dial.text,
             allowed: dial.allowed,
             marks: marks.map((mark) => ({ count: mark.count, label: t(mark.label) })),
+            rated: !hidden,
             onChange: bench.turn,
             field: <NumberField label={dial.label} value={dial.value} min={dial.allowed?.min ?? dial.scale.min} max={dial.allowed?.max ?? dial.scale.max} onChange={bench.turn} />,
           }

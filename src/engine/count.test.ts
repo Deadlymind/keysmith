@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { log2Of, passwordCounter, type CountedRules } from "./count";
+import { isTangled, log2Of, passwordCounter, type CountedRules } from "./count";
 import { cryptoRng } from "./random";
 
 /** Every way to fill `length` places with members of the sets, tried one by one. */
@@ -64,6 +64,31 @@ describe("counting passwords under rules", () => {
     expect(places).toHaveLength(128);
     expect(log2Of(total)).toBeGreaterThan(835);
     expect(log2Of(total)).toBeLessThan(128 * Math.log2(94));
+  });
+
+  it("shares large demands out instead of counting state by state", () => {
+    const factorial = (n: number): bigint => (n < 2 ? 1n : BigInt(n) * factorial(n - 1));
+    const sizes = [26, 10, 32];
+    /** The formula from the textbook, for every way to divide the places. */
+    const byFormula = (length: number, min: number): bigint => {
+      let sum = 0n;
+      for (let a = min; a <= length; a += 1)
+        for (let b = min; a + b <= length; b += 1) {
+          const c = length - a - b;
+          if (c >= min) sum += (factorial(length) / (factorial(a) * factorial(b) * factorial(c))) * 26n ** BigInt(a) * 10n ** BigInt(b) * 32n ** BigInt(c);
+        }
+      return sum;
+    };
+    const demanding: CountedRules = { sets: sizes.map((size) => ({ size, min: 8, first: true })), distinct: false, run: 0 };
+    for (const length of [23, 24, 25, 40, 128]) expect(passwordCounter(demanding)(length).total).toBe(byFormula(length, 8));
+
+    const absurd: CountedRules = { sets: [26, 26, 10, 23].map((size) => ({ size, min: 20, first: true })), distinct: false, run: 0 };
+    const started = performance.now();
+    const places = passwordCounter(absurd)(128).draw(cryptoRng);
+    expect(performance.now() - started).toBeLessThan(1500);
+    for (const set of [0, 1, 2, 3]) expect(places.filter((place) => place[0] === set).length).toBeGreaterThanOrEqual(20);
+    expect(isTangled(absurd, 128)).toBe(false);
+    expect(isTangled({ ...absurd, run: 2 }, 128)).toBe(true);
   });
 
   it("says 0 when the rules cannot be kept", () => {

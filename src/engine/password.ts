@@ -1,5 +1,5 @@
 import { locale, t } from "../i18n";
-import { passwordCounter, type CountedRules } from "./count";
+import { isTangled, passwordCounter, type CountedRules } from "./count";
 import { LIMITS } from "./limits";
 import { comma, invalid, ready, twoDecimals, type Plan } from "./plan";
 
@@ -96,12 +96,13 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
   const missing = site ? SET_IDS.find((id) => site.need[id] > 0 && !options[id]) : undefined;
   if (missing) return invalid(t("The site asks for {set}, but they are switched off.", { set: t(LABELS[missing]) }));
   if (site && site.min > LIMITS.password.max) return invalid(t("The site wants at least {count} characters. Keysmith makes up to {max}.", { count: site.min, max: LIMITS.password.max }));
+  if (site && site.max < LIMITS.password.min) return invalid(t("The site accepts at most {count} characters. A password here has at least {min}.", { count: site.max, min: LIMITS.password.min }));
   const start = site?.start ?? "any";
   if (start !== "any" && !sets.some((set) => set.id === "upper" || (start === "letter" && set.id === "lower"))) {
     return invalid(t("The site wants a letter at the start, but those letters are switched off."));
   }
 
-  const counted = counterFor({
+  const rules: CountedRules = {
     sets: sets.map((set) => ({
       size: set.chars.length,
       min: Math.max(requireEach ? 1 : 0, site?.need[set.id] ?? 0),
@@ -109,7 +110,9 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
     })),
     distinct: noRepeats,
     run: site?.run ?? 0,
-  })(length);
+  };
+  if (isTangled(rules, length)) return invalid(t("So many rules at once cannot be worked out for {length} characters. Make the password shorter or loosen a rule.", { length }));
+  const counted = counterFor(rules)(length);
   if (counted.total === 0n) return invalid(t("No password of {length} characters can follow all of these rules. Make it longer or loosen a rule.", { length }));
 
   const separator = comma(lang);
@@ -119,7 +122,7 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
     return `${set.id === "digits" ? t("Digits") : t(set.label)} (${set.chars.length})`;
   });
   const explain = [t("{length} characters from a pool of {pool} ({sets})", { length, pool, sets: groups.join(separator) })];
-  const rules = [noRepeats && t("no repeated characters"), requireEach && sets.length > 1 && t("at least one from each set"), site && t("the site's rules")].filter(Boolean);
+  const named = [noRepeats && t("no repeated characters"), requireEach && sets.length > 1 && t("at least one from each set"), site && t("the site's rules")].filter(Boolean);
   const plan = ready(counted.total, explain, (rng) => [
     {
       kind: "free",
@@ -129,9 +132,9 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
         .join(""),
     },
   ]);
-  if (rules.length > 0) {
+  if (named.length > 0) {
     const lost = length * Math.log2(pool) - plan.bits;
-    explain.push(t("Rules ({rules}) remove some combinations: {bits} bits less than free choice", { rules: rules.join(separator), bits: twoDecimals(lost, lang) }));
+    explain.push(t("Rules ({rules}) remove some combinations: {bits} bits less than free choice", { rules: named.join(separator), bits: twoDecimals(lost, lang) }));
   }
   return plan;
 }

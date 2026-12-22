@@ -74,12 +74,51 @@
 .wide-panel {
   grid-column: span 2;
 }
+/* Beside the heading in two lines, as long as both have room. */
+@media (min-width: 900px) and (max-width: 1180px) {
+  .room-head .pledge {
+    max-width: 420px;
+    text-wrap: balance;
+  }
+}
+/*
+  A low window. The bench gets smaller with the window, so that the ruler is always above the dock
+  and the first settings can be seen below it. --above is what stands above, below and in between.
+*/
 @media (min-width: 1181px) and (max-height: 860px) {
+  .room {
+    --above: 398px;
+  }
+  .room-head {
+    padding-block: 4px 12px;
+  }
+  .room .mat .stage {
+    max-width: max(880px, (100dvh - var(--above)) * 3.93);
+  }
+  .panels {
+    padding-block-start: 18px;
+  }
+  .check-ask {
+    padding-block-start: 14px;
+  }
+}
+@media (min-width: 1181px) and (max-height: 700px) {
+  .room {
+    --above: 364px;
+  }
+  .room-head {
+    padding-block: 0 8px;
+  }
+  .room-head h1 {
+    font-size: 2.125rem;
+  }
+}
+@media (max-width: 1180px) and (max-height: 760px) {
   .room-head {
     padding-block: 4px 12px;
   }
   .panels {
-    padding-block-start: 24px;
+    padding-block-start: 18px;
   }
 }
 .habits {
@@ -241,7 +280,8 @@
   background: var(--mat-shade);
   font: 400 0.9375rem / 1.6 var(--mono);
   white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  /* A key has no words: every line is filled to its end. */
+  word-break: break-all;
 }
 .file pre[data-lines] {
   font-size: 0.875rem;
@@ -610,12 +650,18 @@
   translate: 0 3px;
 }
 
-/* The edge of the bench: always at the bottom of the window */
+/* The edge of the bench: always at the bottom of the window. Dock.tsx measures how high it is. */
 .dock {
-  position: sticky;
+  position: fixed;
   z-index: 10;
-  inset-block-end: 0;
+  inset: auto 0 0;
   border-block-start: 3px solid var(--brass);
+}
+body:has(:not([hidden]) > .dock) {
+  --k-toast-bottom: calc(var(--dock-height, 84px) + 14px);
+}
+body:has(:not([hidden]) > .dock) .bottom {
+  padding-block-end: var(--dock-height, 84px);
 }
 .dock-bar,
 .dock .clipboard-bar {
@@ -721,13 +767,6 @@
 .dock .tag .k-keys kbd {
   border-color: var(--brass-dark);
   color: var(--on-brass);
-}
-/* Messages appear above the dock, also when it counts down to clearing the clipboard. */
-body:has(.dock) .k-toasts {
-  inset-block-end: 92px;
-}
-body:has(.dock .clipboard-bar) .k-toasts {
-  inset-block-end: 142px;
 }
 
 @media (max-width: 1100px) {
@@ -852,9 +891,11 @@ body:has(.dock .clipboard-bar) .k-toasts {
     grid-column: 1 / -1;
     grid-row: 2;
   }
+  /* Where the word for "Copy" is long, the tag gets a row of its own and the others spread out. */
   .dock-bar {
     flex-wrap: wrap;
-    gap: 0;
+    justify-content: space-between;
+    gap: 6px 0;
     padding: 8px 10px calc(10px + env(safe-area-inset-bottom));
   }
   .dock-new span,
@@ -869,13 +910,15 @@ body:has(.dock .clipboard-bar) .k-toasts {
     padding-inline: 0;
   }
   .dock .dock-new {
-    min-width: 52px;
-    margin-inline-end: 4px;
+    min-width: 48px;
+  }
+  .dock .dock-button:has(+ .tag) {
+    margin-inline-end: 6px;
   }
   .dock-middle {
     order: -1;
     flex: 0 0 100%;
-    padding: 2px 6px 7px;
+    padding: 2px 6px 1px;
   }
   .dock-middle:not(:has(.dock-secret, .dock-reason)) {
     display: none;
@@ -883,12 +926,14 @@ body:has(.dock .clipboard-bar) .k-toasts {
   .dock-secret {
     justify-content: space-between;
   }
-  /* Takes what is left of the row, or a row of its own where the word for it is long. */
   .dock .tag {
+    --cut: 11px;
+    --hole-x: 16px;
     flex: 1 1 auto;
     min-height: 48px;
-    margin-inline-start: 8px;
-    padding-inline: 1.9em 0.8em;
+    margin-inline-start: 0;
+    padding-inline: 1.45em 0.6em;
+    font-size: 1.125rem;
   }
   .dock .tag svg {
     display: none;
@@ -903,15 +948,12 @@ body:has(.dock .clipboard-bar) .k-toasts {
     grid-area: 3 / 1;
     margin-block-start: 6px;
   }
-  body:has(.dock) .k-toasts {
-    inset-block-end: 118px;
-  }
-  body:has(.dock .clipboard-bar) .k-toasts {
-    inset-block-end: 178px;
-  }
 }
 
 @media print {
+  .dock {
+    display: none;
+  }
   .large-print {
     padding: 12mm;
   }

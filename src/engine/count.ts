@@ -144,7 +144,7 @@ function withRepeats({ sets, run }: CountedRules): (length: number) => Counted {
   };
 }
 
-/* -------------------------------------------------- every character only once */
+/* ------------------------------------------------- shared out among the sets */
 
 const triangle: bigint[][] = [[1n]];
 /** Ways to pick `k` of `n` places. */
@@ -163,63 +163,86 @@ function arrangements(n: number, k: number): bigint {
   return ways;
 }
 
-function withoutRepeats({ sets }: CountedRules, length: number): Counted {
-  /** Shares `places` places out among the sets, one set after the other. */
-  const sharing = (rest: readonly CountedSet[]) => {
+/**
+ * First how many characters each set gets, then their places, then the characters. This works for
+ * characters that come only once, and wherever equal neighbours do not matter.
+ */
+function inShares({ sets, distinct }: CountedRules, length: number): Counted {
+  const fillings = (size: number, places: number) => (distinct ? arrangements(size, places) : BigInt(size) ** BigInt(places));
+  /** Shares `all` places out among the sets, one set after the other. */
+  const sharing = (among: readonly CountedSet[], all: number) => {
     const known = new Map<number, { used: number; ways: bigint }[]>();
     const options = (set: number, places: number): { used: number; ways: bigint }[] => {
       const key = set * (length + 1) + places;
       let found = known.get(key);
       if (!found) {
         found = [];
-        for (let used = rest[set].min; used <= Math.min(places, rest[set].size); used += 1) {
+        const { size, min } = among[set];
+        for (let used = min; used <= (distinct ? Math.min(places, size) : places); used += 1) {
           const after = waysFrom(set + 1, places - used);
-          if (after) found.push({ used, ways: placings(places, used) * arrangements(rest[set].size, used) * after });
+          if (after) found.push({ used, ways: placings(places, used) * fillings(size, used) * after });
         }
         known.set(key, found);
       }
       return found;
     };
     const waysFrom = (set: number, places: number): bigint => {
-      if (set === rest.length) return places === 0 ? 1n : 0n;
+      if (set === among.length) return places === 0 ? 1n : 0n;
       return options(set, places).reduce((sum, option) => sum + option.ways, 0n);
     };
-    return { options, ways: waysFrom(0, length - 1) };
+    return { options, ways: waysFrom(0, all) };
   };
 
   // The first character is settled on its own, because it may have a rule of its own.
   const opening = sets.flatMap((set, index) => {
     if (!set.first || set.size < 1) return [];
-    const rest = sets.map((one, at) => (at === index ? { ...one, size: one.size - 1, min: Math.max(0, one.min - 1) } : one));
-    const shares = sharing(rest);
-    return shares.ways ? [{ index, rest, shares, ways: BigInt(set.size) * shares.ways }] : [];
+    const rest = sets.map((one, at) => (at === index ? { ...one, size: one.size - (distinct ? 1 : 0), min: Math.max(0, one.min - 1) } : one));
+    const shares = sharing(rest, length - 1);
+    return shares.ways ? [{ index, shares, ways: BigInt(set.size) * shares.ways }] : [];
   });
 
   return {
     total: opening.reduce((sum, option) => sum + option.ways, 0n),
     draw(rng) {
-      const { index, rest, shares } = choose(opening, rng);
+      const { index, shares } = choose(opening, rng);
       const first = rng.int(sets[index].size);
       const order: number[] = [];
       let places = length - 1;
-      rest.forEach((_, set) => {
+      const members = sets.map(({ size }, set) => {
         const { used } = choose(shares.options(set, places), rng);
-        for (let one = 0; one < used; one += 1) order.push(set);
         places -= used;
-      });
-      const members = rest.map((_, set) => {
-        const all = Array.from({ length: sets[set].size }, (_, member) => member).filter((member) => set !== index || member !== first);
-        return sampleDistinct(all, order.filter((one) => one === set).length, rng);
+        for (let one = 0; one < used; one += 1) order.push(set);
+        if (!distinct) return Array.from({ length: used }, () => rng.int(size));
+        const left = Array.from({ length: size }, (_, member) => member).filter((member) => set !== index || member !== first);
+        return sampleDistinct(left, used, rng);
       });
       return [[index, first], ...shuffle(order, rng).map((set): Place => [set, members[set].pop() as number])];
     },
   };
 }
 
+/* ------------------------------------------------------------- which way to go */
+
+/** How many states of "still needed" there are. */
+const statesOf = ({ sets }: CountedRules) => sets.reduce((states, { min }) => states * (min + 1), 1);
+
+/** Whether counting would keep the page waiting: a limit on equal neighbours together with large demands on several sets. */
+export const isTangled = (rules: CountedRules, length: number): boolean =>
+  !rules.distinct && rules.run > 0 && rules.run < length && statesOf(rules) * length * rules.run > 400_000;
+
 /** Counts the passwords of any length under the same rules. What was counted once is kept. */
 export function passwordCounter(rules: CountedRules): (length: number) => Counted {
-  if (rules.distinct) return (length) => withoutRepeats(rules, length);
-  return withRepeats(rules);
+  const { distinct, run } = rules;
+  // Counting on from length to length is quick as long as there are few states.
+  const few = !distinct && statesOf(rules) <= 400;
+  const onwards = withRepeats(rules);
+  const known = new Map<number, Counted>();
+  return (length) => {
+    if (few || (!distinct && run > 0 && run < length)) return onwards(length);
+    const counted = known.get(length) ?? inShares(rules, length);
+    known.set(length, counted);
+    return counted;
+  };
 }
 
 /** log2 of a whole number of any size. `-Infinity` for 0. */

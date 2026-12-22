@@ -265,5 +265,10 @@ describe("site rules", () => {
     expect(error({ digits: false, site: { ...anything, need: { ...anything.need, digits: 1 } } })).toBe("The site asks for digits, but they are switched off.");
     expect(error({ lower: false, upper: false, site: { ...anything, start: "letter" } })).toContain("letter at the start");
     expect(error({ length: 5, site: { ...anything, need: { lower: 2, upper: 2, digits: 2, symbols: 0 } } })).toContain("No password of 5 characters");
+    expect(error({ length: 128, site: { ...anything, min: 200 } })).toBe("The site wants at least 200 characters. Keysmith makes up to 128.");
+    expect(error({ length: 4, site: { ...anything, max: 3 } })).toBe("The site accepts at most 3 characters. A password here has at least 4.");
+    // Thirty of everything and no three in a row: told apart from what is merely demanding.
+    expect(error({ length: 128, site: { ...anything, run: 2, need: { lower: 30, upper: 30, digits: 30, symbols: 30 } } })).toContain("So many rules at once");
+    expect(error({ length: 128, site: { ...anything, need: { lower: 30, upper: 30, digits: 30, symbols: 30 } } })).toBe("");
   });
 });

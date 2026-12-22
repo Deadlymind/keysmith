@@ -110,7 +110,7 @@ html:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn)) {
 html {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
-  scroll-padding-block: 24px 96px;
+  scroll-padding-block: 24px calc(var(--dock-height, 84px) + 12px);
 }
 html:has(.k-sheet[open]) {
   background: color-mix(in srgb, rgb(8 10 16) 52%, var(--ground));
@@ -298,7 +298,7 @@ legend {
   inset: 0;
   background: var(--brass);
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, var(--cut) 100%, 0 calc(100% - var(--cut)), 0 var(--cut));
-  mask: radial-gradient(circle at 21px var(--hole, 50%), transparent 5px, #000 5.75px);
+  mask: radial-gradient(circle at var(--hole-x, 21px) var(--hole, 50%), transparent 5px, #000 5.75px);
   transition: translate 120ms ease-out;
 }
 .tag::after {
@@ -722,6 +722,11 @@ sup {
   font-size: 0.9375rem;
 }
 
+@media (min-width: 861px) and (max-height: 700px) {
+  .top {
+    min-height: 60px;
+  }
+}
 @media (max-width: 860px) {
   .top {
     min-height: 60px;

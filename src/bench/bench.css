@@ -19,8 +19,8 @@
 }
 .mat-note {
   max-width: calc(var(--width) + 2 * var(--side));
-  margin: 10px auto;
-  padding-inline: var(--side);
+  margin-inline: auto;
+  padding: 10px var(--side);
   color: var(--pale);
   font-size: 1.1875rem;
 }
@@ -156,8 +156,28 @@
   .hook .silhouette {
     height: 50px;
   }
+  /* Characters on a key bring room above them along, everything else needs some. */
   .mat {
     padding-block: 0 10px;
+  }
+  .mat .block-text {
+    padding-block-start: 12px;
+  }
+}
+/* A tablet on its side, or a small phone */
+@media (max-width: 1180px) and (max-height: 760px) {
+  .hook {
+    gap: 4px;
+    min-height: 84px;
+  }
+  .hook .silhouette {
+    height: 44px;
+  }
+}
+@media (min-width: 1181px) and (max-height: 700px) {
+  .hook {
+    min-height: 60px;
+    padding-block: 6px;
   }
 }
 

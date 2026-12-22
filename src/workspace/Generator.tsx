@@ -22,14 +22,14 @@ import { SiteRulesPanel } from "./SiteRulesPanel";
 import { PassphraseSettings, PatternSettings, PinSettings, PronounceableSettings } from "./WordSettings";
 
 /** True while the element is out of sight, above or below. */
-function useAway(target: RefObject<HTMLElement | null>): boolean {
+function useAway(target: RefObject<HTMLElement | null>, present = true): boolean {
   const [away, setAway] = useState(false);
   useEffect(() => {
-    if (!target.current) return;
+    if (!present || !target.current) return;
     const watcher = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting), { rootMargin: "-40px 0px -110px" });
     watcher.observe(target.current);
     return () => watcher.disconnect();
-  }, [target]);
+  }, [target, present]);
   return away;
 }
 
@@ -72,11 +72,13 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
   useLocale();
   const { settings, cut, habits, plan, finished } = bench;
   const mat = useRef<HTMLElement>(null);
+  const note = useRef<HTMLParagraphElement>(null);
   const away = useAway(mat);
   const dice = usesDice(settings);
   const reason = reasonFor(bench);
   // The dice say themselves how many rolls are missing.
   const noted = reason !== null && !dice;
+  const noteAway = useAway(note, noted);
   const isEnv = settings.mode === "secret" && settings.secret.kind === "env";
   const bits = dice ? cut.bits : plan === null ? PAIR_BITS : plan.ok ? plan.bits : 0;
 
@@ -105,7 +107,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
     <>
       <section className="mat" id="bench" ref={mat} aria-label={t("Generated secret")}>
         {noted ? (
-          <p className="mat-note" role="alert" translate="no">
+          <p className="mat-note" role="alert" translate="no" ref={note}>
             {reason}
           </p>
         ) : null}
@@ -146,7 +148,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
         </section>
         <Drawers bench={bench} wish={wish} />
       </div>
-      <Dock bench={bench} bits={bits} away={away} reason={reason} noted={noted} onSave={save} />
+      <Dock bench={bench} bits={bits} away={away} reason={reason} noted={noted && !noteAway} onSave={save} />
     </>
   );
 }

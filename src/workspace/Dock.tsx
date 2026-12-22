@@ -1,6 +1,7 @@
 "use client";
 
 import { Check, Copy, Download, Eye, EyeOff, Redo2, RotateCw, Undo2 } from "lucide-react";
+import { type RefObject, useEffect, useRef } from "react";
 import { bitUnit, crackEstimates, formatBits, rateBits } from "@/engine/strength";
 import { t } from "@/i18n";
 import { Keys } from "@/kit";
@@ -9,6 +10,21 @@ import { ClipboardBar } from "@/bench/ClipboardBar";
 import { Powers } from "@/bench/Powers";
 import { Secret } from "@/bench/Secret";
 import type { Bench } from "@/bench/useBench";
+
+/** The end of the page and the messages keep clear of the dock, whatever it shows at the moment. */
+function useHeight(target: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const element = target.current;
+    if (!element) return;
+    const { style } = document.documentElement;
+    const watcher = new ResizeObserver(() => style.setProperty("--dock-height", `${element.offsetHeight}px`));
+    watcher.observe(element);
+    return () => {
+      watcher.disconnect();
+      style.removeProperty("--dock-height");
+    };
+  }, [target]);
+}
 
 /**
  * The edge of the bench. It stays at the bottom of the window, so copying is always in the same
@@ -27,18 +43,20 @@ export function Dock({
   away: boolean;
   /** Why there is nothing to copy. */
   reason: string | null;
-  /** The reason already stands above the key. */
+  /** The reason stands above the key and can be seen there. */
   noted: boolean;
   onSave: () => void;
 }) {
   const lang = useLocale();
+  const edge = useRef<HTMLDivElement>(null);
+  useHeight(edge);
   const { cut, habits, finished, copied } = bench;
   const { reveal } = habits;
   const show = reveal ? t("Hide the password") : t("Show the password");
   const line = cut.text.trim().split("\n")[0];
   const [, , fast] = crackEstimates(bits, lang);
   return (
-    <div className="dock">
+    <div className="dock" ref={edge}>
       <ClipboardBar />
       <div className="dock-bar">
         <button type="button" className="dock-button dock-new" onClick={bench.again} title={t("New key")}>
@@ -57,7 +75,7 @@ export function Dock({
         </button>
         <div className="dock-middle" data-away={away || undefined}>
           {reason ? (
-            <p id="dock-reason" className={noted && !away ? "aloud" : "dock-reason"} translate="no">
+            <p id="dock-reason" className={noted ? "aloud" : "dock-reason"} translate="no">
               {reason}
             </p>
           ) : away && line ? (

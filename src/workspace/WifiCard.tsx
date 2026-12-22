@@ -5,7 +5,7 @@ import { useState } from "react";
 import { qr, qrPath } from "@/engine/qr";
 import { type WifiProblem, wifiProblem, wifiText } from "@/engine/wifi";
 import { t } from "@/i18n";
-import { fileName, save } from "@/kit";
+import { fileName, save, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { Bolt } from "@/bench/controls";
 import { Characters } from "@/bench/Secret";
@@ -52,6 +52,14 @@ export function WifiCard({ password, reveal }: { password: string; reveal: boole
   const problem = wifiProblem({ name, password });
   const code = problem ? null : drawing(wifiText({ name, password, hidden }));
 
+  const savePicture = async (from: { side: number; path: string }) => {
+    try {
+      save(await toPng(from), fileName(`${name} wifi`, "png"), { next: [] });
+    } catch {
+      toast.error(t("This browser could not make the picture. Save it as SVG instead."));
+    }
+  };
+
   const card = code ? (
     <div className="wifi-card" data-user-content="">
       <svg viewBox={`0 0 ${code.side} ${code.side}`} role="img" aria-label={t("QR code for the Wi-Fi network")} shapeRendering="crispEdges">
@@ -88,7 +96,7 @@ export function WifiCard({ password, reveal }: { password: string; reveal: boole
               <Download size={16} aria-hidden="true" />
               SVG
             </button>
-            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} PNG`} onClick={() => void toPng(code).then((blob) => save(blob, fileName(`${name} wifi`, "png"), { next: [] }))}>
+            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} PNG`} onClick={() => void savePicture(code)}>
               <Download size={16} aria-hidden="true" />
               PNG
             </button>

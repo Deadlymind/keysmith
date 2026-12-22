@@ -67,7 +67,8 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
   const tiles = tilesOf(pieces);
   const words = pieces.some((piece) => piece.kind === "word") && tiles.length < 40;
 
-  useEffect(() => () => window.speechSynthesis?.cancel(), []);
+  // A voice that goes on with a key that has been replaced would only confuse.
+  useEffect(() => () => window.speechSynthesis?.cancel(), [pieces]);
 
   const speak = () => {
     window.speechSynthesis.cancel();

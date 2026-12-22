@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { parseEnv } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
-import { type Download, expect, type Page, test } from "@playwright/test";
+import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
 
 const secretOf = async (page: Page) => (await page.getByTestId("secret").locator(".secret").textContent()) ?? "";
@@ -17,6 +17,36 @@ const dock = (page: Page) => page.locator(".dock");
 /** A kind of key on the rail. The radio itself is invisible, its label is not. */
 const take = (page: Page, name: string) => page.locator(".hook").filter({ hasText: new RegExp(`^${name}$`) }).click();
 const contents = async (download: Download) => readFileSync(await download.path(), "utf8");
+
+/** Top and bottom edge of an element in the window. */
+const edges = async (part: Locator) => {
+  const box = await part.boundingBox();
+  if (!box) throw new Error("not on the page");
+  return { top: box.y, bottom: box.y + box.height };
+};
+const scrollPage = (page: Page, top: number) => page.evaluate((place) => window.scrollTo({ top: place, behavior: "instant" }), top);
+
+/** Words that are cut off, or that run out of the button they stand in. */
+const cutWords = (page: Page) =>
+  page.evaluate(() => {
+    const found: string[] = [];
+    for (const element of document.querySelectorAll<HTMLElement>("body *")) {
+      if (element.closest("[data-user-content], [aria-hidden=true], svg, textarea, select, code, pre, .aloud")) continue;
+      const text = [...element.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.nodeValue?.trim());
+      if (!text || !element.checkVisibility({ opacityProperty: true, visibilityProperty: true } as CheckVisibilityOptions)) continue;
+      const { width, height } = element.getBoundingClientRect();
+      if (width <= 2 || height <= 2) continue;
+      const words = element.innerText.trim().slice(0, 40);
+      if (/hidden|clip/.test(getComputedStyle(element).overflowX) && element.scrollWidth > element.clientWidth + 1) found.push(`cut off: ${words}`);
+      const frame = element.closest<HTMLElement>("button, a, summary, label");
+      if (!frame || getComputedStyle(frame).display === "inline") continue;
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const [inner, outer] = [range.getBoundingClientRect(), frame.getBoundingClientRect()];
+      if (inner.right > outer.right + 1 || inner.left < outer.left - 1) found.push(`runs out of its frame: ${words}`);
+    }
+    return found;
+  });
 
 /** Closes the messages and goes back up, for a picture of the bench itself. */
 async function clear(page: Page) {
@@ -207,6 +237,12 @@ test("opens its drawers", async ({ page }) => {
   await expect(page.getByTestId("bulk-count")).toContainText("500 generated");
   const table = await contents(await saving(page, () => page.getByRole("button", { name: "Save .csv" }).click()));
   expect(table.trim().split("\r\n")).toHaveLength(501);
+  // At the end of the page neither the message nor the footer lies under the dock.
+  await scrollPage(page, 100_000);
+  await settle(page, 400);
+  const dockTop = (await edges(dock(page))).top;
+  expect((await edges(page.locator(".k-toast").first())).bottom).toBeLessThanOrEqual(dockTop);
+  expect((await edges(page.locator(".bottom-credit"))).bottom).toBeLessThanOrEqual(dockTop);
   await shoot(page, "drawer-bulk");
 
   await page.getByRole("tab", { name: "Wi-Fi card" }).click();
@@ -364,6 +400,13 @@ test("reads the rules of a website the right way round", async ({ page }) => {
   await rules.fill("Use at least 200 characters");
   await expect(page.locator(".mat-note")).toHaveText("The site wants at least 200 characters. Keysmith makes up to 128.");
   await expect(dock(page).getByRole("button", { name: /^Copy/ })).toBeDisabled();
+  // Nothing has earned a rating. Next to the button stands why, unless that can be read above the key.
+  await expect(page.locator('.drawing[data-size="wide"] .rule-zone[data-now]')).toHaveCount(0);
+  await scrollPage(page, 0);
+  await expect(dock(page).locator(".dock-reason")).toHaveCount(0);
+  await scrollPage(page, 400);
+  await expect(dock(page).locator(".dock-reason")).toContainText("at least 200 characters");
+  await settle(page, 200);
   await shoot(page, "generator-too-long");
 });
 
@@ -486,7 +529,7 @@ test("prints large letters and a card for the network", async ({ page }) => {
   await shoot(page, "print-wifi");
 });
 
-for (const lang of ["de", "ar"]) {
+for (const lang of ["de", "ar", "ru"]) {
   for (const size of ["desktop", "phone"] as const) {
     test(`has room for the words of ${lang} on a ${size}`, async ({ page }) => {
       await page.setViewportSize(sizes[size]);
@@ -497,6 +540,7 @@ for (const lang of ["de", "ar"]) {
         await settle(page, 900);
         await shoot(page, `${lang}-${size}-${name}`, size === "desktop" && name === "home");
         expect(await overflow(page), address).toEqual([]);
+        expect(await cutWords(page), address).toEqual([]);
         // Long words make the rating smaller, never two lines high, and no button gives way to its neighbours.
         for (const word of await page.locator(".rating-word").all()) {
           const { height, line } = await word.evaluate((element) => ({ height: element.getBoundingClientRect().height, line: Number.parseFloat(getComputedStyle(element).lineHeight) }));
@@ -504,16 +548,36 @@ for (const lang of ["de", "ar"]) {
         }
         for (const button of await page.locator(".desk-tools button, .dock button").all()) expect((await button.boundingBox())?.width ?? 44, address).toBeGreaterThanOrEqual(44);
       }
+      if (size !== "phone") return;
+      // "Kopieren" stands in the same row as the buttons beside it, also on a narrow phone.
+      await page.setViewportSize({ width: 360, height: 740 });
+      await page.goto(`/generator/?lang=${lang}`);
+      await expect(page.locator("html")).toHaveAttribute("lang", lang);
+      await settle(page, 900);
+      await shoot(page, `${lang}-narrow-generator`);
+      if (lang !== "ru") expect((await edges(dock(page).locator(".tag"))).top).toBeLessThan((await edges(dock(page).locator(".dock-new"))).bottom);
+      for (let kind = 0; kind < 6; kind += 1) {
+        await page.locator(".hook").nth(kind).click();
+        await settle(page, 300);
+        expect(await cutWords(page), String(kind)).toEqual([]);
+        expect(await overflow(page), String(kind)).toEqual([]);
+      }
     });
   }
 }
 
 test("fits a small laptop", async ({ page }) => {
-  for (const [address, name, width, height] of [["/", "laptop-home", 1024, 720], ["/generator/", "laptop-generator", 1024, 720], ["/", "low-home", 1366, 650], ["/generator/", "low-generator", 1366, 650]] as const) {
+  for (const [name, width, height] of [["laptop", 1024, 720], ["low", 1366, 650], ["usual", 1536, 730]] as const) {
     await page.setViewportSize({ width, height });
-    await page.goto(address);
-    await settle(page, 700);
-    await shoot(page, name);
-    expect(await overflow(page), address).toEqual([]);
+    for (const [address, room] of [["/", "home"], ["/generator/", "generator"]] as const) {
+      await page.goto(address);
+      await settle(page, 1200);
+      await shoot(page, `${name}-${room}`);
+      expect(await overflow(page), address).toEqual([]);
+    }
+    // The whole ruler and the first setting can be seen above the dock.
+    const floor = (await edges(dock(page))).top;
+    expect((await edges(page.locator('.drawing[data-size="wide"] .rule'))).bottom, name).toBeLessThanOrEqual(floor);
+    expect((await edges(page.locator(".panel h2").first())).bottom, name).toBeLessThanOrEqual(floor);
   }
 });
