@@ -43,14 +43,16 @@ async function toPng({ side, path }: { side: number; path: string }): Promise<Bl
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no picture"))), "image/png"));
 }
 
-/** A card for the fridge: guests scan it and are online. */
-export function WifiCard({ password, reveal }: { password: string; reveal: boolean }) {
+/** A card for the fridge: guests scan it and are online. `blocked` says why the key on the bench is no password for a network. */
+export function WifiCard({ password, blocked, reveal, onReveal }: { password: string; blocked: string | null; reveal: boolean; onReveal: () => void }) {
   useLocale();
   const [name, setName] = useState("");
   const [hidden, setHidden] = useState(false);
   const { sheet, print } = usePrint();
-  const problem = wifiProblem({ name, password });
-  const code = problem ? null : drawing(wifiText({ name, password, hidden }));
+  const wrong = wifiProblem({ name, password });
+  const problem = blocked ?? (wrong ? t(PROBLEMS[wrong]) : null);
+  // Whoever can see the code can read the password.
+  const code = problem || !reveal ? null : drawing(wifiText({ name, password, hidden }));
 
   const savePicture = async (from: { side: number; path: string }) => {
     try {
@@ -68,7 +70,7 @@ export function WifiCard({ password, reveal }: { password: string; reveal: boole
       <div>
         <p className="wifi-name">{name}</p>
         <p className="wifi-password" translate="no" dir="ltr">
-          {reveal ? <Characters text={password} /> : "•".repeat(password.length)}
+          <Characters text={password} />
         </p>
         <p>{t("Scan the code to join, or type the password.")}</p>
       </div>
@@ -105,7 +107,18 @@ export function WifiCard({ password, reveal }: { password: string; reveal: boole
       </div>
       {card ?? (
         <div className="wifi-card" data-empty="">
-          <p role="status">{problem ? PROBLEMS[problem] : null}</p>
+          {problem ? (
+            <p role="status" translate="no">
+              {problem}
+            </p>
+          ) : (
+            <div className="drawer-empty">
+              <p>The key is hidden, and the code would give it away.</p>
+              <button type="button" className="btn" onClick={onReveal}>
+                Show the password
+              </button>
+            </div>
+          )}
         </div>
       )}
       {sheet}

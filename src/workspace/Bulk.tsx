@@ -16,7 +16,7 @@ export function Bulk({ plan, reason, count, onCount, reveal, clearAfter }: { pla
   const [list, setList] = useState<readonly string[]>([]);
   const { min, max } = LIMITS.bulk;
   const blocked = reason ?? (plan && !plan.ok ? plan.error : undefined);
-  const make = (wanted = count) => {
+  const make = (wanted: number) => {
     if (plan?.ok && !reason) setList(generateMany(plan, wanted, cryptoRng));
   };
 
@@ -25,8 +25,8 @@ export function Bulk({ plan, reason, count, onCount, reveal, clearAfter }: { pla
       <div className="bulk-ask">
         <p translate="no">{t("Up to {max} at once, using the settings above. Nothing is saved until you copy or download.", { max })}</p>
         <div className="row">
-          <NumberField label={t("How many")} value={count} min={min} max={max} onChange={onCount} onEnter={() => make()} />
-          <button type="button" className="btn" disabled={blocked !== undefined} aria-describedby={blocked ? "bulk-blocked" : undefined} onClick={() => make()}>
+          <NumberField label={t("How many")} value={count} min={min} max={max} onChange={onCount} onEnter={make} />
+          <button type="button" className="btn" disabled={blocked !== undefined} aria-describedby={blocked ? "bulk-blocked" : undefined} onClick={() => make(count)}>
             <ListPlus size={18} aria-hidden="true" />
             <span translate="no">{t("Generate {count}", { count })}</span>
           </button>

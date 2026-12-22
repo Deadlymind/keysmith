@@ -45,6 +45,14 @@ const cutWords = (page: Page) =>
       const [inner, outer] = [range.getBoundingClientRect(), frame.getBoundingClientRect()];
       if (inner.right > outer.right + 1 || inner.left < outer.left - 1) found.push(`runs out of its frame: ${words}`);
     }
+    const pen = document.createElement("canvas").getContext("2d");
+    for (const field of document.querySelectorAll<HTMLInputElement>("input:placeholder-shown")) {
+      if (!pen || field.placeholder === "" || !field.checkVisibility()) continue;
+      const [example, own] = [getComputedStyle(field, "::placeholder"), getComputedStyle(field)];
+      pen.font = `${example.fontWeight} ${example.fontSize} ${example.fontFamily}`;
+      const room = field.clientWidth - Number.parseFloat(own.paddingLeft) - Number.parseFloat(own.paddingRight);
+      if (pen.measureText(field.placeholder).width > room + 1) found.push(`cut off in its field: ${field.placeholder}`);
+    }
     return found;
   });
 
@@ -180,6 +188,8 @@ test("makes secrets that other programs accept", async ({ page }) => {
     await clear(page);
     await shoot(page, `generator-${name.split(" ")[0].toLowerCase()}`);
   }
+  await page.getByRole("tab", { name: "Wi-Fi card" }).click();
+  await expect(page.locator(".wifi-card")).toContainText("Files and key pairs do not work as a Wi-Fi password.");
 });
 
 for (const [name, pattern] of [
@@ -232,8 +242,10 @@ test("opens its drawers", async ({ page }) => {
   await shoot(page, "drawer-read");
 
   await page.getByRole("tab", { name: "Read it out" }).press("ArrowRight");
-  await page.getByLabel("How many").fill("500");
-  await page.getByRole("button", { name: "Generate 500" }).click();
+  // Enter makes as many as the field shows, and that is never more than the drawer holds.
+  await page.getByLabel("How many").fill("700");
+  await page.getByLabel("How many").press("Enter");
+  await expect(page.getByLabel("How many")).toHaveValue("500");
   await expect(page.getByTestId("bulk-count")).toContainText("500 generated");
   const table = await contents(await saving(page, () => page.getByRole("button", { name: "Save .csv" }).click()));
   expect(table.trim().split("\r\n")).toHaveLength(501);
@@ -247,15 +259,35 @@ test("opens its drawers", async ({ page }) => {
 
   await page.getByRole("tab", { name: "Wi-Fi card" }).click();
   await page.getByLabel("Name of the network").fill("Pretty Fly for a Wi-Fi");
-  await expect(page.getByRole("img", { name: "QR code for the Wi-Fi network" })).toBeVisible();
+  const code = page.getByRole("img", { name: "QR code for the Wi-Fi network" });
+  await expect(code).toBeVisible();
   await shoot(page, "drawer-wifi");
   const picture = await contents(await saving(page, () => page.getByRole("button", { name: "Save SVG" }).click()));
   expect(picture).toContain("<svg");
+  // The code is the password for everyone who holds a phone up to it.
+  await dock(page).getByRole("button", { name: "Hide the password" }).click();
+  await expect(code).toHaveCount(0);
+  await drawers.getByRole("button", { name: "Show the password" }).click();
+  await expect(code).toBeVisible();
 
-  await dock(page).getByRole("button", { name: /^New key/ }).click();
+  // What was copied is on the list at once. What was taken off it does not come back.
+  const copy = dock(page).getByRole("button", { name: /^Cop/ });
+  await copy.click();
   await page.getByRole("tab", { name: "Session history" }).click();
-  await expect(page.getByTestId("visit").getByRole("listitem")).toHaveCount(1);
-  await expect(page.getByTestId("visit")).toContainText(text);
+  const made = page.getByTestId("visit").getByRole("listitem");
+  await expect(made).toHaveCount(1);
+  await expect(made).toContainText(text);
+  await page.getByRole("button", { name: "Remove from history" }).click();
+  await take(page, "Passphrase");
+  await expect(made).toHaveCount(0);
+  for (const kind of ["PIN", "Pattern", "Password"]) {
+    await copy.click();
+    await expect(made.first()).toContainText(await secretOf(page));
+    await take(page, kind);
+  }
+  await expect(made).toHaveCount(3);
+  await drawers.scrollIntoViewIfNeeded();
+  await settle(page, 300);
   await shoot(page, "drawer-visit");
   expect(await serious(page)).toEqual([]);
 });
@@ -300,6 +332,37 @@ test("hides everything at once", async ({ page }) => {
   await shoot(page, "generator-hidden");
   await page.keyboard.press("h");
   expect(await secretOf(page)).toBe(text);
+
+  // What was covered on the home page is still covered in the generator.
+  await open(page, "/");
+  await page.keyboard.press("h");
+  await page.getByRole("link", { name: "Open in the generator" }).click();
+  await expect(page).toHaveURL(/\/generator\//);
+  await expect(page.getByTestId("secret")).toContainText("Hidden, 20 characters");
+  const clearing = page.getByLabel("Clear clipboard after copying");
+  await clearing.selectOption({ label: "Never" });
+  await page.getByRole("button", { name: "Reset all" }).click();
+  await expect(clearing).toHaveValue("30");
+  expect(await secretOf(page)).toHaveLength(20);
+});
+
+test("gives the whole key to people who copy with their own keys", async ({ page }) => {
+  await open(page);
+  const copied = async (size: "wide" | "slim") => {
+    await settle(page, 400);
+    await page.locator(`.drawing[data-size="${size}"] .standing`).click();
+    await page.keyboard.press("ControlOrMeta+c");
+    return clipboard(page);
+  };
+  await take(page, "Passphrase");
+  await page.getByLabel("Separator").selectOption({ label: "Space" });
+  await expect.poll(() => secretOf(page)).toMatch(/^[a-z-]+( [a-z-]+){5}$/);
+  expect(await copied("wide")).toBe(await secretOf(page));
+  // On a phone the words hang below each other, and a password has two sides.
+  await page.setViewportSize(sizes.phone);
+  expect(await copied("slim")).toBe(await secretOf(page));
+  await take(page, "Password");
+  expect(await copied("slim")).toBe(await secretOf(page));
 });
 
 test("checks a password without keeping it", async ({ page }) => {
@@ -395,6 +458,9 @@ test("reads the rules of a website the right way round", async ({ page }) => {
   await expect(read.locator("div").filter({ hasText: /^Symbols/ }).first()).toContainText("not allowed");
   await expect(page.getByTestId("secret-length")).toHaveText("12 characters");
   expect(await secretOf(page)).toMatch(/^(?=.*[a-z])[A-Za-z0-9]{12}$/);
+  const lookalikes = page.getByRole("switch", { name: "Exclude look-alike characters" });
+  await page.getByText("Exclude look-alike characters").click();
+  await expect(lookalikes).toBeChecked();
 
   // More than the generator can make: it says so instead of making something the site refuses.
   await rules.fill("Use at least 200 characters");
@@ -408,9 +474,18 @@ test("reads the rules of a website the right way round", async ({ page }) => {
   await expect(dock(page).locator(".dock-reason")).toContainText("at least 200 characters");
   await settle(page, 200);
   await shoot(page, "generator-too-long");
+
+  // Without the rules everything is as it was before them, except for what was changed by hand.
+  await page.getByRole("button", { name: "Drop these rules" }).click();
+  await expect(stop(page)).toHaveAttribute("aria-valuenow", "20");
+  await expect(page.locator(".plate").filter({ hasText: "Symbols" }).getByRole("checkbox")).toBeChecked();
+  await expect(lookalikes).toBeChecked();
 });
 
 test("explains itself on the home page", async ({ page }) => {
+  // Somebody who has been here before, with settings of their own.
+  await open(page, "/generator/?make=env");
+  await page.getByRole("button", { name: "Add a line" }).click();
   await open(page, "/");
   const lock = page.locator(".lock");
   await expect(lock.getByTestId("lock-count")).toHaveText((94n ** 8n * 7776n).toLocaleString("en-US"));
@@ -428,6 +503,7 @@ test("explains itself on the home page", async ({ page }) => {
   await notice.getByRole("link", { name: "Use these rules in the generator" }).click();
   await expect(page).toHaveURL(/\/generator\//);
   expect(await secretOf(page)).toBe(made);
+  expect(await stored(page)).toContain("SECRET_4");
 
   await page.goto("/");
   await settle(page);
@@ -576,7 +652,7 @@ test("has room for every rating in every language", async ({ page }) => {
     for (const typed of ["parrot", "k7Qz2x", "k7Qz2xV9p", "k7Qz2xV9pLm4", "k7Qz2xV9pLm4Rt8wB3"]) {
       await page.locator(".typed input").fill(typed);
       // One frame for every word: a word in two lines has two. What it needs helps to set --letter right.
-      const found = await page.getByTestId("rating").evaluate((element) => {
+      const found = await page.getByTestId("rating").filter({ visible: true }).evaluate((element) => {
         const text = element.firstChild as Text;
         const size = Number.parseFloat(getComputedStyle(element).fontSize);
         return [...text.data.matchAll(/\S+/g)].flatMap((word) => {

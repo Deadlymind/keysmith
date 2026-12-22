@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { PasswordOptions } from "@/engine/password";
-import { describeSite, follow, MAX_RULES, readRules } from "@/engine/rules";
+import { describeSite, follow, MAX_RULES, readRules, withoutRules } from "@/engine/rules";
 import { t } from "@/i18n";
 import { MarkedText } from "@/bench/MarkedText";
 import { Facts, Understood } from "@/bench/Understood";
@@ -12,19 +12,21 @@ import { useLocale } from "@/use-locale";
 export function SiteRulesPanel({ options, onChange }: { options: PasswordOptions; onChange: (next: PasswordOptions, label?: string) => void }) {
   useLocale();
   const [text, setText] = useState("");
-  /** The settings from before the rules, so that editing the text never piles one reading on another. */
-  const [before, setBefore] = useState<PasswordOptions | null>(null);
+  /** The settings from before the rules, and what the rules made of them. Editing the text never piles one reading on another. */
+  const [basis, setBasis] = useState<{ before: PasswordOptions; followed: PasswordOptions } | null>(null);
   const reading = readRules(text);
   const { site } = options;
+  const free = () => (site && basis ? withoutRules(basis.before, basis.followed, options) : { ...options, site: null });
 
   const write = (next: string) => {
     setText(next);
     const { found } = readRules(next);
-    const base = site && before ? before : { ...options, site: null };
+    const before = free();
     if (found) {
-      setBefore(base);
-      onChange(follow(found, base), "site-rules");
-    } else if (site && before) onChange(before, "site-rules");
+      const followed = follow(found, before);
+      setBasis({ before, followed });
+      onChange(followed, "site-rules");
+    } else if (site && basis) onChange(before, "site-rules");
   };
 
   return (
@@ -68,8 +70,8 @@ export function SiteRulesPanel({ options, onChange }: { options: PasswordOptions
           className="btn small"
           onClick={() => {
             setText("");
-            setBefore(null);
-            onChange({ ...options, site: null });
+            setBasis(null);
+            onChange(free());
           }}
         >
           Drop these rules

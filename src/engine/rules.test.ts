@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_SYMBOLS, planPassword, type PasswordOptions, type SetId } from "./password";
 import { ready, sample } from "./plan.testing";
-import { describeSite, follow, lengthRange, readRules, siteRulesOf } from "./rules";
+import { describeSite, follow, lengthRange, readRules, siteRulesOf, withoutRules } from "./rules";
 
 /** What a text should be read as. Missing means: must not be reported. */
 interface Expected {
@@ -223,6 +223,16 @@ describe("settings that follow", () => {
     const { found } = readRules("At least 3 of the following: uppercase, lowercase, numbers, symbols");
     if (!found) throw new Error("not understood");
     expect(follow(found, { ...base, requireEach: false }).requireEach).toBe(true);
+  });
+
+  it("gives the settings back as they were, with what was changed by hand since", () => {
+    const { found } = readRules("8 to 12 characters, letters and digits only");
+    if (!found) throw new Error("not understood");
+    const before = { ...base, length: 20, noRepeats: true };
+    const followed = follow(found, before);
+    expect(followed).toMatchObject({ length: 12, symbols: false, noRepeats: true });
+    expect(withoutRules(before, followed, followed)).toEqual(before);
+    expect(withoutRules(before, followed, { ...followed, excludeLookalikes: true, length: 10 })).toEqual({ ...before, excludeLookalikes: true, length: 10 });
   });
 
   it("says so when a site wants more than can be made", () => {

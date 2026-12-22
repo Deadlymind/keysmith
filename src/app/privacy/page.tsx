@@ -5,7 +5,7 @@ import "../reading.css";
 
 export const metadata = metaOf(
   "/privacy/",
-  "Privacy policy",
+  "Privacy policy · Keysmith",
   "Keysmith generates and checks passwords entirely in your browser. No uploads, no accounts, no database, no analytics and no tracking.",
 );
 

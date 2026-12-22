@@ -180,10 +180,24 @@ export function follow(found: Found, now: PasswordOptions): PasswordOptions {
     length: Math.min(range.max, Math.max(range.min, GOOD_LENGTH)),
     // "Three of these four kinds" is kept by using one of each.
     requireEach: now.requireEach || found.spans.has("kinds"),
-    noRepeats: found.distinct,
+    noRepeats: now.noRepeats || found.distinct,
     site,
   };
   for (const id of SET_IDS) next[id] = found.sets[id] ?? (site.need[id] > 0 || now[id]);
   if (found.symbols) next.symbolSet = found.symbols;
+  return next;
+}
+
+/**
+ * The way back from `follow`: the settings from before the rules, with everything that somebody
+ * has changed by hand since then. `followed` is what the rules had made of them.
+ */
+export function withoutRules(before: PasswordOptions, followed: PasswordOptions, now: PasswordOptions): PasswordOptions {
+  const next: PasswordOptions = { ...before };
+  const take = <K extends keyof PasswordOptions>(key: K) => {
+    if (now[key] !== followed[key]) next[key] = now[key];
+  };
+  for (const key of Object.keys(now) as (keyof PasswordOptions)[]) take(key);
+  next.site = null;
   return next;
 }

@@ -137,6 +137,31 @@ const unshifted = (lowered: string[]) => lowered.map((ch) => UNSHIFTED.get(ch) ?
 
 const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
 
+type How = "plain" | "reversed" | "swapped";
+/** What is said about a word that was found, in small letters and with capitals. Whole sentences: every language puts the parts in an order of its own. */
+const FOUND: Record<Dictionary["id"], Record<How, readonly [small: string, capitals: string]>> = {
+  passwords: {
+    plain: ["a very common password", "a very common password, capitalised"],
+    reversed: ["a very common password, reversed", "a very common password, reversed, capitalised"],
+    swapped: ["a very common password, with letters swapped for look-alikes", "a very common password, with letters swapped for look-alikes, capitalised"],
+  },
+  words: {
+    plain: ["a common word", "a common word, capitalised"],
+    reversed: ["a common word, reversed", "a common word, reversed, capitalised"],
+    swapped: ["a common word, with letters swapped for look-alikes", "a common word, with letters swapped for look-alikes, capitalised"],
+  },
+  names: {
+    plain: ["a common name", "a common name, capitalised"],
+    reversed: ["a common name, reversed", "a common name, reversed, capitalised"],
+    swapped: ["a common name, with letters swapped for look-alikes", "a common name, with letters swapped for look-alikes, capitalised"],
+  },
+  eff: {
+    plain: ["a dictionary word", "a dictionary word, capitalised"],
+    reversed: ["a dictionary word, reversed", "a dictionary word, reversed, capitalised"],
+    swapped: ["a dictionary word, with letters swapped for look-alikes", "a dictionary word, with letters swapped for look-alikes, capitalised"],
+  },
+};
+
 function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: number): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
@@ -145,14 +170,14 @@ function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: numb
       const token = chars.slice(start, end);
       const lowered = token.map((c) => c.toLowerCase());
       const plain = lowered.join("");
-      const candidates: { text: string; extraBits: number; how: string }[] = [
-        { text: plain, extraBits: 0, how: "" },
-        { text: withoutAccents(plain), extraBits: 0, how: "" },
-        { text: unshifted(lowered), extraBits: 1, how: "" },
+      const candidates: { text: string; extraBits: number; how: How }[] = [
+        { text: plain, extraBits: 0, how: "plain" },
+        { text: withoutAccents(plain), extraBits: 0, how: "plain" },
+        { text: unshifted(lowered), extraBits: 1, how: "plain" },
       ];
       candidates.push({ text: [...lowered].reverse().join(""), extraBits: 1, how: "reversed" });
       for (const variant of unleet(lowered)) {
-        candidates.push({ text: variant.text, extraBits: variant.substitutions, how: "with letters swapped for look-alikes" });
+        candidates.push({ text: variant.text, extraBits: variant.substitutions, how: "swapped" });
       }
 
       let best: Segment | null = null;
@@ -163,14 +188,13 @@ function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: numb
           const caps = capitalisationBits(token);
           const bits = Math.max(log2(list.offset + rank), 1) + candidate.extraBits + caps;
           if (best && best.bits <= bits) continue;
-          const details = [candidate.how, caps > 0 ? "capitalised" : ""].filter(Boolean).join(", ");
           best = {
             start,
             end,
             text: token.join(""),
             kind: "dictionary",
             bits,
-            note: details ? `${list.label}, ${details}` : list.label,
+            note: FOUND[list.id][candidate.how][caps > 0 ? 1 : 0],
             source: list.id,
           };
         }

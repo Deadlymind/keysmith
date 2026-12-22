@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { loadSettings, saveSettings } from "@/engine/settings";
 import type { Work } from "./cut";
+import { type Habits, habitsOf } from "./habits";
 
 /**
  * What this visit has made so far. It lives in the memory of the tab: it survives a walk through
@@ -27,11 +28,20 @@ function publish(next: readonly Made[]): void {
   for (const listener of listeners) listener();
 }
 
+/** Taken off the list by hand. The key may still lie on the bench, but it does not come back here. */
+const dropped = new Set<number>();
+
 export const remember = (made: Made): void => {
-  if (!list.some((one) => one.id === made.id)) publish([made, ...list].slice(0, LIMIT));
+  if (!dropped.has(made.id) && !list.some((one) => one.id === made.id)) publish([made, ...list].slice(0, LIMIT));
 };
-export const forget = (id: number): void => publish(list.filter((one) => one.id !== id));
-export const forgetAll = (): void => publish([]);
+export const forget = (id: number): void => {
+  dropped.add(id);
+  publish(list.filter((one) => one.id !== id));
+};
+export const forgetAll = (): void => {
+  for (const { id } of list) dropped.add(id);
+  publish([]);
+};
 
 const nothing: readonly Made[] = [];
 export const useVisit = (): readonly Made[] =>
@@ -46,11 +56,11 @@ export const useVisit = (): readonly Made[] =>
     () => nothing,
   );
 
-/** The key on the bench of one page, for the bench of the next one. */
+/** The key on the bench of one page, for the bench of the next one. What was covered there stays covered. */
 let handed: Work | null = null;
-export const handOver = (work: Work): void => {
+export const handOver = (work: Work, habits?: Habits): void => {
   handed = work;
-  saveSettings({ ...loadSettings(), ...work.settings });
+  saveSettings({ ...work.settings, ...(habits ?? habitsOf(loadSettings())) });
 };
 /** Can be asked twice, because React may start a component twice. `received` ends it. */
 export const handedOver = (): Work | null => handed;

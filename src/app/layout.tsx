@@ -15,7 +15,7 @@ const atkinson = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], display: "swap
 
 export const metadata: Metadata = {
   metadataBase: new URL(site.url),
-  ...metaOf("/"),
+  ...metaOf("/", "Keysmith — Free password and passphrase generator"),
   keywords: [...site.keywords],
   applicationName: site.name,
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },

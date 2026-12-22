@@ -57,8 +57,6 @@ function ranked(source: string): Map<string, number> {
 
 export interface Dictionary {
   id: "passwords" | "names" | "words" | "eff";
-  /** How a match is described to the user. */
-  label: string;
   /** Lower-cased entry → rank, starting at 1. */
   ranks: Map<string, number>;
   /** Added to every rank: how many guesses an attacker spends before starting on this list. */
@@ -77,10 +75,10 @@ export function dictionaries(effList: readonly string[]): Dictionary[] {
   // The EFF list is alphabetical, not ordered by frequency, so every word gets the same cost.
   for (const word of effList) eff.set(word, effList.length);
   cached = [
-    { id: "passwords", label: "a very common password", ranks: passwords, offset: 0 },
-    { id: "words", label: "a common word", ranks: words, offset: passwords.size },
-    { id: "names", label: "a common name", ranks: names, offset: passwords.size },
-    { id: "eff", label: "a dictionary word", ranks: eff, offset: passwords.size + words.size },
+    { id: "passwords", ranks: passwords, offset: 0 },
+    { id: "words", ranks: words, offset: passwords.size },
+    { id: "names", ranks: names, offset: passwords.size },
+    { id: "eff", ranks: eff, offset: passwords.size + words.size },
   ];
   return cached;
 }

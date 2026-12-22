@@ -8,11 +8,8 @@ import { useLocale } from "@/use-locale";
 import { copySecret } from "./clipboard";
 import { type Cut, cutFor, cutFromDice, cutPair, isFinished, nameOf, type Work } from "./cut";
 import { turned } from "./dial";
-import { handedOver, received, remember } from "./visit";
-
-/** Choices that do not change the key. They have no place in undo. */
-export type Habits = Pick<Settings, "reveal" | "clipboardClearSeconds" | "bulkCount">;
-const habitsOf = ({ reveal, clipboardClearSeconds, bulkCount }: Settings): Habits => ({ reveal, clipboardClearSeconds, bulkCount });
+import { type Habits, habitsOf } from "./habits";
+import { handedOver, type Made, received, remember } from "./visit";
 
 export interface Bench {
   settings: Settings;
@@ -29,6 +26,8 @@ export interface Bench {
   again: () => void;
   roll: (rolls: readonly number[]) => void;
   setHabits: (patch: Partial<Habits>) => void;
+  /** Everything as it was delivered, except for the kind of key. */
+  startOver: () => void;
   undo: () => void;
   redo: () => void;
   canUndo: boolean;
@@ -40,6 +39,7 @@ export interface Bench {
 
 /** A key has to stay on screen this long, or be copied, to be worth a line in the list of this visit. */
 const LOOKED_AT = 1200;
+const madeOf = ({ settings, cut }: Work): Made => ({ id: cut.id, text: cut.text, name: nameOf(settings), bits: cut.bits, time: cut.at });
 
 interface Options {
   alive: boolean;
@@ -62,7 +62,6 @@ export function useBench({ alive, keep, begin }: Options): Bench {
   });
   const { value: work, set, reset, canUndo } = line;
   const { settings, cut } = work;
-  const copiedId = useRef(0);
   const [copied, setCopied] = useState(0);
   const plan = useMemo(() => planFor(settings, lang), [settings, lang]);
 
@@ -101,16 +100,18 @@ export function useBench({ alive, keep, begin }: Options): Bench {
 
   const put = useCallback(
     (next: Work, label?: string) => {
-      const time = Date.now();
-      if (isFinished(work) && (copiedId.current === work.cut.id || time - work.cut.at >= LOOKED_AT)) {
-        remember({ id: work.cut.id, text: work.cut.text, name: nameOf(work.settings), bits: work.cut.bits, time: work.cut.at });
-      }
+      if (isFinished(work) && Date.now() - work.cut.at >= LOOKED_AT) remember(madeOf(work));
       set(next, next.cut.waiting ? PAIR : label);
     },
     [work, set],
   );
 
   const change = (next: Settings, label?: string) => put({ settings: next, cut: cutFor(next, cut) }, label);
+  const setHabits = (patch: Partial<Habits>) => {
+    const next = { ...habits, ...patch };
+    setHabitsState(next);
+    if (keep) saveSettings({ ...settings, ...next });
+  };
 
   return {
     settings,
@@ -126,10 +127,10 @@ export function useBench({ alive, keep, begin }: Options): Bench {
     },
     again: () => put({ settings, cut: cutFor(settings) }),
     roll: (rolls) => put({ settings, cut: cutFromDice(settings, rolls) }, "roll"),
-    setHabits: (patch) => {
-      const next = { ...habits, ...patch };
-      setHabitsState(next);
-      if (keep) saveSettings({ ...settings, ...next });
+    setHabits,
+    startOver: () => {
+      setHabits(habitsOf(DEFAULT_SETTINGS));
+      change({ ...DEFAULT_SETTINGS, mode: settings.mode, secret: { ...DEFAULT_SETTINGS.secret, kind: settings.secret.kind } });
     },
     undo: line.undo,
     redo: line.redo,
@@ -139,7 +140,7 @@ export function useBench({ alive, keep, begin }: Options): Bench {
       if (!isFinished(work)) return;
       void copySecret(cut.text, habits.clipboardClearSeconds).then((done) => {
         if (!done) return;
-        copiedId.current = cut.id;
+        remember(madeOf(work));
         setCopied(cut.id);
       });
     },

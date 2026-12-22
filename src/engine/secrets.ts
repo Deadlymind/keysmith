@@ -85,6 +85,13 @@ export interface EnvLine {
 export const MAX_ENV_LINES = 24;
 export const isEnvName = (name: string): boolean => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name);
 
+/** For the next line: SECRET_4, or the first number after it that is not taken. */
+export function newEnvName(lines: readonly EnvLine[]): string {
+  let number = lines.length + 1;
+  while (lines.some((line) => line.name === `SECRET_${number}`)) number += 1;
+  return `SECRET_${number}`;
+}
+
 const lettersAndDigits: PasswordOptions = {
   length: 32,
   lower: true,

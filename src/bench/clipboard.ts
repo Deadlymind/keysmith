@@ -27,6 +27,8 @@ export interface PendingClear {
 
 let pending: PendingClear | null = null;
 let copiedValue: string | null = null;
+/** Counts what was copied, so that clearing one secret never takes the next one along. */
+let copies = 0;
 let timeout: ReturnType<typeof setTimeout> | null = null;
 let ticker: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<() => void>();
@@ -68,6 +70,7 @@ async function writeToClipboard(text: string): Promise<boolean> {
   } catch {
     if (text === "") return false;
     // The async API can be unavailable (insecure context, denied permission): fall back to a hidden field.
+    const focused = document.activeElement;
     const area = document.createElement("textarea");
     area.value = text;
     area.setAttribute("readonly", "");
@@ -82,6 +85,7 @@ async function writeToClipboard(text: string): Promise<boolean> {
       ok = false;
     }
     area.remove();
+    if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     return ok;
   }
 }
@@ -105,6 +109,7 @@ async function clipboardWasReplaced(expected: string): Promise<boolean> {
 export async function clearNow(fromGesture = true): Promise<void> {
   const expected = copiedValue;
   if (expected === null) return;
+  const mine = copies;
   stopTimers();
   if (!document.hasFocus()) {
     // Browsers only let the focused tab write to the clipboard. Finish the job when the user returns.
@@ -112,11 +117,15 @@ export async function clearNow(fromGesture = true): Promise<void> {
     if (pending) emit({ ...pending, remaining: 0, waiting: "focus" });
     return;
   }
-  if (await clipboardWasReplaced(expected)) {
+  const replaced = await clipboardWasReplaced(expected);
+  if (mine !== copies) return;
+  if (replaced) {
     finish(); // the user copied something else since: leave it alone
     return;
   }
-  if ((await writeToClipboard("")) || (await writeToClipboard(" "))) {
+  const cleared = (await writeToClipboard("")) || (await writeToClipboard(" "));
+  if (mine !== copies) return;
+  if (cleared) {
     finish();
     toast.info(t("Clipboard cleared"), { id: "copied" });
     return;
@@ -147,6 +156,7 @@ export async function copySecret(text: string, clearAfterSeconds: number, messag
     toast.error(t("Could not copy. Select the text and copy it manually."), { id: "copied" });
     return false;
   }
+  copies += 1;
   stopTimers();
   if (clearAfterSeconds > 0) {
     copiedValue = text;

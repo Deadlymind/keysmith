@@ -1,7 +1,7 @@
 "use client";
 
 import { Printer, Volume2, VolumeX } from "lucide-react";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Piece } from "@/engine/plan";
 import { kindOf, spell } from "@/engine/spelling";
 import { t } from "@/i18n";
@@ -63,6 +63,8 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
     () => false,
   );
   const [speaking, setSpeaking] = useState(false);
+  /** Kept here because Chrome forgets to say when it has finished with words that nobody holds on to. */
+  const spoken = useRef<SpeechSynthesisUtterance | null>(null);
   const { sheet, print } = usePrint();
   const tiles = tilesOf(pieces);
   const words = pieces.some((piece) => piece.kind === "word") && tiles.length < 40;
@@ -78,14 +80,15 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
     }
     const voice = localVoice(lang);
     if (!voice) return;
-    const words = new SpeechSynthesisUtterance(tiles.map((tile) => tile.spoken).join(", "));
-    words.voice = voice;
-    words.lang = voice.lang;
-    words.rate = 0.75;
-    words.onend = () => setSpeaking(false);
-    words.onerror = () => setSpeaking(false);
+    const speech = new SpeechSynthesisUtterance(tiles.map((tile) => tile.spoken).join(", "));
+    speech.voice = voice;
+    speech.lang = voice.lang;
+    speech.rate = 0.75;
+    speech.onend = () => setSpeaking(false);
+    speech.onerror = () => setSpeaking(false);
+    spoken.current = speech;
     setSpeaking(true);
-    window.speechSynthesis.speak(words);
+    window.speechSynthesis.speak(speech);
   };
 
   const list = (

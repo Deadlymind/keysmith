@@ -53,7 +53,8 @@ export function Dock({
   const { cut, habits, finished, copied } = bench;
   const { reveal } = habits;
   const show = reveal ? t("Hide the password") : t("Show the password");
-  const line = cut.text.trim().split("\n")[0];
+  // The first line of a private key says nothing.
+  const line = cut.pair ? "" : cut.text.trim().split("\n")[0];
   const [, , fast] = crackEstimates(bits, lang);
   return (
     <div className="dock" ref={edge}>

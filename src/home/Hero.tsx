@@ -20,7 +20,7 @@ const HERE: readonly Mode[] = ["password", "passphrase", "pin"];
 function begin(stored: Settings): Settings {
   const mode = HERE.includes(stored.mode) ? stored.mode : "password";
   const wanted = { ...stored, mode, dice: false };
-  return planFor(wanted, "en")?.ok ? wanted : DEFAULT_SETTINGS;
+  return planFor(wanted, "en")?.ok ? wanted : { ...wanted, password: DEFAULT_SETTINGS.password };
 }
 
 function Desk({ alive }: { alive: boolean }) {
@@ -61,7 +61,7 @@ function Desk({ alive }: { alive: boolean }) {
           <button type="button" className="btn desk-eye" aria-label={show} title={show} onClick={() => bench.setHabits({ reveal: !reveal })}>
             {reveal ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
           </button>
-          <Link href="/generator/" className="tag" onClick={() => alive && handOver(work)}>
+          <Link href="/generator/" className="tag" onClick={() => alive && handOver(work, habits)}>
             Open in the generator
           </Link>
         </div>

@@ -3,10 +3,11 @@
 import { RotateCw } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { type PasswordOptions, planPassword } from "@/engine/password";
 import { type ReadyPlan, textOf } from "@/engine/plan";
 import { cryptoRng } from "@/engine/random";
 import { follow, MAX_RULES, readRules } from "@/engine/rules";
-import { DEFAULT_SETTINGS, planFor, type Settings } from "@/engine/settings";
+import { DEFAULT_SETTINGS, loadSettings } from "@/engine/settings";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { cutOf } from "@/bench/cut";
@@ -20,13 +21,13 @@ const SAMPLE = `Choose a password of 8 to 16 characters. It must start with a le
 
 Do not use your birthday, a dictionary word or the name of your parrot.`;
 
-function settingsFor(text: string): Settings | null {
+function optionsFor(text: string): PasswordOptions | null {
   const { found } = readRules(text);
-  return found ? { ...DEFAULT_SETTINGS, mode: "password", password: follow(found, DEFAULT_SETTINGS.password) } : null;
+  return found ? follow(found, DEFAULT_SETTINGS.password) : null;
 }
 
 /** A key cut to the rules on the notice. Every change of the text makes a new one. */
-function Made({ settings, plan }: { settings: Settings; plan: ReadyPlan }) {
+function Made({ options, plan }: { options: PasswordOptions; plan: ReadyPlan }) {
   const [pieces, setPieces] = useState(() => plan.make(cryptoRng));
   const text = textOf(pieces);
   return (
@@ -38,7 +39,7 @@ function Made({ settings, plan }: { settings: Settings; plan: ReadyPlan }) {
         {lengthOf(text)}
       </p>
       <div className="row">
-        <Link href="/generator/" className="tag" onClick={() => handOver({ settings, cut: cutOf(pieces, plan.bits) })}>
+        <Link href="/generator/" className="tag" onClick={() => handOver({ settings: { ...loadSettings(), mode: "password", password: options }, cut: cutOf(pieces, plan.bits) })}>
           Use these rules in the generator
         </Link>
         <button type="button" className="btn" onClick={() => setPieces(plan.make(cryptoRng))}>
@@ -56,8 +57,8 @@ export function Notice() {
   const alive = useAlive();
   const [text, setText] = useState(SAMPLE);
   const reading = readRules(text);
-  const settings = useMemo(() => settingsFor(text), [text]);
-  const plan = useMemo(() => settings && planFor(settings, lang), [settings, lang]);
+  const options = useMemo(() => optionsFor(text), [text]);
+  const plan = useMemo(() => options && planPassword(options, lang), [options, lang]);
 
   return (
     <section className="notice" aria-labelledby="notice">
@@ -77,12 +78,12 @@ export function Notice() {
         </div>
         <div className="notice-made">
           <h3>Cut to these rules</h3>
-          {plan?.ok && settings ? (
+          {plan?.ok && options ? (
             alive ? (
-              <Made key={text} settings={settings} plan={plan} />
+              <Made key={text} options={options} plan={plan} />
             ) : (
               <p className="made" aria-hidden="true">
-                {"•".repeat(settings.password.length)}
+                {"•".repeat(options.length)}
               </p>
             )
           ) : plan ? (

@@ -22,7 +22,8 @@ export function NumberField({
   min: number;
   max: number;
   onChange: (value: number) => void;
-  onEnter?: () => void;
+  /** Gets the number that the field shows from now on. */
+  onEnter?: (value: number) => void;
 }) {
   const id = useId();
   const [draft, setDraft] = useState<string | null>(null);
@@ -59,7 +60,7 @@ export function NumberField({
           const next = typed();
           if (next !== value) onChange(next);
           setDraft(null);
-          onEnter?.();
+          onEnter?.(next);
         }}
       />
       {unit ? <span className="number-unit">{unit}</span> : null}

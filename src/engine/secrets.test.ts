@@ -4,7 +4,7 @@ import { tokenChecksum } from "./encode";
 import { textOf } from "./plan";
 import { ready, sample } from "./plan.testing";
 import { cryptoRng } from "./random";
-import { cleanPrefix, ENCODINGS, ENV_KINDS, planBytes, planEnv, planToken, planUuid, widthOf } from "./secrets";
+import { cleanPrefix, ENCODINGS, ENV_KINDS, newEnvName, planBytes, planEnv, planToken, planUuid, widthOf } from "./secrets";
 
 describe("random bytes", () => {
   it("has the length and the characters of its notation", () => {
@@ -59,6 +59,14 @@ describe("UUIDs", () => {
 });
 
 describe(".env files", () => {
+  it("names a new line like no other", () => {
+    const named = (...names: string[]) => names.map((name) => ({ name, kind: "hex" as const }));
+    expect(newEnvName(named("A", "B", "C"))).toBe("SECRET_4");
+    // SECRET_4 was removed, SECRET_5 is still there.
+    expect(newEnvName(named("A", "B", "C", "SECRET_5"))).toBe("SECRET_6");
+    expect(newEnvName(named("SECRET_2", "SECRET_3"))).toBe("SECRET_4");
+  });
+
   const lines = ENV_KINDS.map((kind, index) => ({ name: `SECRET_${index}`, kind }));
 
   it("is read back by Node exactly as written", () => {

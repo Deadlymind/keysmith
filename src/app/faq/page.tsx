@@ -5,7 +5,7 @@ import "../reading.css";
 
 export const metadata = metaOf(
   "/faq/",
-  "FAQ",
+  "FAQ · Keysmith",
   "Answers about Keysmith, the free in-browser password generator: privacy, where the randomness comes from, entropy, crack-time estimates, passphrases, the EFF word list and the local password checker.",
 );
 

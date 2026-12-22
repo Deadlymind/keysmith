@@ -30,6 +30,13 @@ describe("password checker", () => {
     expect(kinds("S3cr3t")).toEqual(["dictionary"]);
   });
 
+  it("says what it has found in one sentence", () => {
+    const note = (password: string) => analyzePassword(password, YEAR).segments[0].note;
+    expect(note("password")).toBe("a very common password");
+    expect(note("Drowssap")).toBe("a very common password, reversed, capitalised");
+    expect(note("Dr4g0n")).toBe("a very common password, with letters swapped for look-alikes, capitalised");
+  });
+
   it("recognises sequences, keyboard runs and repeats", () => {
     expect(kinds("abcdefgh")).toEqual(["sequence"]);
     expect(kinds("98765")).toEqual(["sequence"]);

@@ -19,7 +19,7 @@ const DRAWERS = [
 type DrawerId = (typeof DRAWERS)[number]["id"];
 
 /** Four drawers under the bench. One of them is open, and an address can ask for it: `?make=wifi#drawers`. */
-export function Drawers({ bench, wish }: { bench: Bench; wish: string | null }) {
+export function Drawers({ bench, wish, reason }: { bench: Bench; wish: string | null; /** Why there is no finished key. */ reason: string | null }) {
   const [open, setOpen] = useState<DrawerId>(DRAWERS.find((one) => one.id === wish)?.id ?? "read");
   const id = useId();
   const row = useRef<HTMLDivElement>(null);
@@ -37,8 +37,9 @@ export function Drawers({ bench, wish }: { bench: Bench; wish: string | null }) 
     row.current?.querySelectorAll<HTMLElement>("[role=tab]")[wanted]?.focus();
   };
 
+  const show = () => bench.setHabits({ reveal: true });
   const inside = {
-    read: () => (isFile || cut.pieces.length === 0 ? <NotForReading empty={cut.text === ""} /> : <ReadOut pieces={cut.pieces} reveal={reveal} onReveal={() => bench.setHabits({ reveal: true })} />),
+    read: () => (isFile || cut.pieces.length === 0 ? <NotForReading empty={cut.text === ""} /> : <ReadOut pieces={cut.pieces} reveal={reveal} onReveal={show} />),
     bulk: () => (
       <Bulk
         plan={plan}
@@ -49,7 +50,7 @@ export function Drawers({ bench, wish }: { bench: Bench; wish: string | null }) 
         clearAfter={clearAfter}
       />
     ),
-    wifi: () => <WifiCard password={cut.text} reveal={reveal} />,
+    wifi: () => <WifiCard password={cut.text} blocked={isFile ? t("Files and key pairs do not work as a Wi-Fi password. Choose another kind of key above.") : reason} reveal={reveal} onReveal={show} />,
     visit: () => <Visit reveal={reveal} clearAfter={clearAfter} />,
   }[open];
 

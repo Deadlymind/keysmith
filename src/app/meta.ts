@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 
 export const site = {
   name: "Keysmith",
-  tagline: "Free password and passphrase generator",
   description:
     "Generate strong random passwords, passphrases, PINs and pronounceable passwords in your browser for free. See the entropy and time to crack, check a password's strength locally, and generate in bulk. Nothing leaves your device.",
   /** Both workflows set NEXT_PUBLIC_SITE_URL. */
@@ -31,14 +30,13 @@ export const site = {
 
 const card = { url: "/social/en.png", width: 1200, height: 630, alt: "Keysmith — free password and passphrase generator" };
 
-/** Title, description and card of one page. */
-export function metaOf(path: string, title?: string, description: string = site.description): Metadata {
-  const full = title ? `${title} · ${site.name}` : `${site.name} — ${site.tagline}`;
+/** Title, description and card of one page. The title is a whole text, because that is how it is translated. */
+export function metaOf(path: string, title: string, description: string = site.description): Metadata {
   return {
-    title: full,
+    title,
     description,
     alternates: { canonical: path },
-    openGraph: { type: "website", siteName: site.name, title: full, description, url: path, images: [card] },
-    twitter: { card: "summary_large_image", title: full, description, images: [card] },
+    openGraph: { type: "website", siteName: site.name, title, description, url: path, images: [card] },
+    twitter: { card: "summary_large_image", title, description, images: [card] },
   };
 }

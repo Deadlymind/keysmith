@@ -1,7 +1,7 @@
 "use client";
 
 import { type RefObject, useEffect, useRef, useState } from "react";
-import { CLIPBOARD_CLEAR_CHOICES, DEFAULT_SETTINGS, MODES, PAIR_BITS, type Settings } from "@/engine/settings";
+import { CLIPBOARD_CLEAR_CHOICES, MODES, PAIR_BITS, type Settings } from "@/engine/settings";
 import { plural, t } from "@/i18n";
 import { type Command, useCommands } from "@/kit";
 import { useLocale } from "@/use-locale";
@@ -99,7 +99,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
     { id: "redo", title: "Redo", group: "Key", keys: ["mod+shift+z", "mod+y"], run: bench.redo, when: bench.canRedo, whileWriting: false },
     ...MODES.map((mode): Command => ({ id: `mode-${mode}`, title: mode === "secret" ? "Secrets for code" : nameOf({ ...settings, mode }), group: "What to generate", run: () => bench.change({ ...settings, mode }), when: mode !== settings.mode })),
     { id: "check", title: "Check a password", group: "What to generate", run: onCheck },
-    { id: "reset", title: "Reset all", group: "Settings", run: () => bench.change({ ...DEFAULT_SETTINGS, mode: settings.mode }) },
+    { id: "reset", title: "Reset all", group: "Settings", run: bench.startOver },
   ];
   useCommands(active ? commands : []);
 
@@ -127,7 +127,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
         </div>
         <div className="habits">
           <Select label="Clear clipboard after copying" value={String(habits.clipboardClearSeconds)} options={clearChoices} onChange={(seconds) => bench.setHabits({ clipboardClearSeconds: Number(seconds) })} />
-          <button type="button" className="btn small" onClick={() => bench.change({ ...DEFAULT_SETTINGS, mode: settings.mode })}>
+          <button type="button" className="btn small" onClick={bench.startOver}>
             Reset all
           </button>
         </div>
@@ -146,7 +146,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
             <p className="note">The strength appears here as soon as there is a key.</p>
           )}
         </section>
-        <Drawers bench={bench} wish={wish} />
+        <Drawers bench={bench} wish={wish} reason={reason} />
       </div>
       <Dock bench={bench} bits={bits} away={away} reason={reason} noted={noted && !noteAway} onSave={save} />
     </>

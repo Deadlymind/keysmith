@@ -2,7 +2,7 @@
 
 import { Plus, X } from "lucide-react";
 import { LIMITS } from "@/engine/limits";
-import { cleanPrefix, ENCODINGS, ENV_KINDS, type Encoding, type EnvKind, type EnvLine, isEnvName, MAX_ENV_LINES } from "@/engine/secrets";
+import { cleanPrefix, ENCODINGS, ENV_KINDS, type Encoding, type EnvKind, type EnvLine, isEnvName, MAX_ENV_LINES, newEnvName } from "@/engine/secrets";
 import { SECRET_KINDS, type SecretKind, type SecretOptions, type Settings } from "@/engine/settings";
 import { t } from "@/i18n";
 import { Bolt, Choice, type Option } from "@/bench/controls";
@@ -65,7 +65,7 @@ function EnvLines({ lines, onChange }: { lines: readonly EnvLine[]; onChange: (l
           );
         })}
       </ul>
-      <button type="button" className="btn small" disabled={lines.length >= MAX_ENV_LINES} onClick={() => onChange([...lines, { name: `SECRET_${lines.length + 1}`, kind: "hex" }])}>
+      <button type="button" className="btn small" disabled={lines.length >= MAX_ENV_LINES} onClick={() => onChange([...lines, { name: newEnvName(lines), kind: "hex" }])}>
         <Plus size={18} aria-hidden="true" />
         <span>Add a line</span>
       </button>
