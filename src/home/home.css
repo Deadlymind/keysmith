@@ -368,6 +368,9 @@
   .desk .mat-rail {
     grid-area: 1 / 2 / auto / 4;
   }
+  .desk .rail {
+    margin-inline-start: -10px;
+  }
   .desk-tools {
     grid-area: 3 / 2 / auto / 4;
     padding: 0 0 24px;

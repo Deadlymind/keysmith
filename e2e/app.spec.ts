@@ -156,7 +156,7 @@ for (const [name, pattern] of [
   ["Passphrase", /^[a-z-]+(-[a-z-]+){5,}$/],
   ["PIN", /^\d{6}$/],
   ["Pronounceable", /^[A-Z][a-z]{13}\d\d$/],
-  ["Pattern", /^[A-Z][a-z]{2}-\d{3}-[^\w\s]{2}-/],
+  ["Pattern", /^[A-Z][a-z]{2}-\d{3}-[^A-Za-z0-9\s]{2}-/],
 ] as const) {
   test(`shows a key of the kind ${name}`, async ({ page }) => {
     await open(page);
@@ -222,6 +222,37 @@ test("opens its drawers", async ({ page }) => {
   await expect(page.getByTestId("visit")).toContainText(text);
   await shoot(page, "drawer-visit");
   expect(await serious(page)).toEqual([]);
+});
+
+test("keeps up with quick hands", async ({ page }) => {
+  const problems = watch(page);
+  await open(page);
+  const visible = () => page.locator('.drawing[data-size="wide"] .standing');
+  for (let press = 0; press < 25; press += 1) await page.keyboard.press("r");
+  await take(page, "Passphrase");
+  for (let press = 0; press < 6; press += 1) await page.keyboard.press("r");
+  const last = await secretOf(page);
+  await settle(page, 1200);
+  // Whatever was still moving when the next key came has found its place.
+  expect(await visible().textContent()).toBe(last);
+  expect(await visible().locator("[data-unit]").evaluateAll((all) => all.filter((one) => getComputedStyle(one).translate !== "none" || getComputedStyle(one).opacity !== "1").length)).toBe(0);
+  for (let press = 0; press < 40; press += 1) await page.keyboard.press("ControlOrMeta+z");
+  await expect(dock(page).getByRole("button", { name: "Undo" })).toBeDisabled();
+  await settle(page, 900);
+  const first = await secretOf(page);
+  expect(first).toHaveLength(20);
+  expect(await visible().textContent()).toBe(first);
+
+  // One click marks all of it, for people who copy with their own keys.
+  await visible().click();
+  await page.keyboard.press("ControlOrMeta+c");
+  expect(await clipboard(page)).toBe(first);
+
+  // What is kept for the next visit went back as well.
+  await page.reload();
+  await settle(page);
+  await expect(page.locator(".hook").filter({ hasText: /^Password$/ }).getByRole("radio")).toBeChecked();
+  expect(problems).toEqual([]);
 });
 
 test("hides everything at once", async ({ page }) => {
@@ -412,6 +443,47 @@ test("says so when a page does not exist", async ({ page }) => {
   await shoot(page, "not-found");
   expect(await serious(page)).toEqual([]);
 });
+
+test("prints large letters and a card for the network", async ({ page }) => {
+  // There is no printer here. What would go to it stays on the page until the dialog is closed.
+  await page.addInitScript(() => {
+    window.print = () => {};
+  });
+  await open(page);
+  const text = await secretOf(page);
+  const closed = () => page.evaluate(() => window.dispatchEvent(new Event("afterprint")));
+  await page.getByRole("button", { name: "Print in large letters" }).click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".print-sheet .spelled li")).toHaveCount(text.length);
+  await expect(page.locator("main")).toBeHidden();
+  await shoot(page, "print-letters");
+  await page.emulateMedia({ media: "screen" });
+  await closed();
+  await expect(page.locator(".print-sheet")).toHaveCount(0);
+
+  await page.getByRole("tab", { name: "Wi-Fi card" }).click();
+  await page.getByLabel("Name of the network").fill("Pretty Fly for a Wi-Fi");
+  await page.getByRole("button", { name: "Print the card" }).click();
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator(".print-sheet .wifi-password")).toHaveText(text);
+  await shoot(page, "print-wifi");
+});
+
+for (const lang of ["de", "ar"]) {
+  for (const size of ["desktop", "phone"] as const) {
+    test(`has room for the words of ${lang} on a ${size}`, async ({ page }) => {
+      await page.setViewportSize(sizes[size]);
+      for (const [address, name] of [["/", "home"], ["/generator/", "generator"], ["/generator/?tab=check", "check"]]) {
+        await page.goto(`${address}${address.includes("?") ? "&" : "?"}lang=${lang}`);
+        await expect(page.locator("html")).toHaveAttribute("lang", lang);
+        await expect(page.locator("html")).toHaveAttribute("dir", lang === "ar" ? "rtl" : "ltr");
+        await settle(page, 900);
+        await shoot(page, `${lang}-${size}-${name}`, size === "desktop" && name === "home");
+        expect(await overflow(page), address).toEqual([]);
+      }
+    });
+  }
+}
 
 test("fits a small laptop", async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 720 });

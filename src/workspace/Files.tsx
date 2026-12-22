@@ -10,7 +10,7 @@ import { Characters } from "@/bench/Secret";
 import { saveSecret } from "./save";
 
 const PART_NAMES: Record<PairPart["id"], string> = { public: "Public key", private: "Private key", shared: "Preshared key" };
-const PART_NOTES: Record<PairPart["id"], string> = { public: "May be shown to anybody", private: "Never leaves your device", shared: "Goes to both sides" };
+const PART_NOTES: Record<PairPart["id"], string> = { public: "Fine to share", private: "Never leaves your device", shared: "Goes to both sides" };
 
 function File({ name, title, note, text, hide, clearAfter, children }: { name: string; title: string; note?: string; text: string; hide: boolean; clearAfter: number; children: ReactNode }) {
   // The lines of a private SSH key belong as they are. Everything else may wrap.

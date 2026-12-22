@@ -46,7 +46,7 @@ function Room({ alive, checking, make }: { alive: boolean; checking: boolean; ma
     <div className="room">
       <div className="wide room-head">
         <h1>{checking ? "Check a password" : "Password generator"}</h1>
-        <Pledge />
+        <Pledge checking={checking} />
       </div>
       <div className="mat-rail">
         <Rack modes={MODES} mode={checking ? null : bench.settings.mode} onChange={choose}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, useId, useMemo, useRef } from "react";
+import { type ClipboardEvent, type CSSProperties, useId, useMemo, useRef } from "react";
 import { type Layout, layoutOf, type Scale, type Size } from "./layout";
 import { CUTTER, dotsOf, outline, pinsOf } from "./outline";
 import { Rule, type Slider } from "./Rule";
@@ -144,10 +144,18 @@ function Drawing({ size, shape, units: list, dimples, count, reveal, stamp, slid
   );
 }
 
+/** The characters stand in several lines on the bench, but the secret has none. */
+function copyInOneLine(event: ClipboardEvent) {
+  const text = window.getSelection()?.toString();
+  if (!text) return;
+  event.clipboardData.setData("text/plain", text.replace(/[\r\n]+/g, ""));
+  event.preventDefault();
+}
+
 /** The key on the bench, drawn once for large screens and once for phones. CSS shows the right one. */
 export function Stage(props: StageProps) {
   return (
-    <div className="stage" dir="ltr">
+    <div className="stage" dir="ltr" onCopy={copyInOneLine}>
       <Drawing size="wide" {...props} />
       <Drawing size="slim" {...props} />
     </div>

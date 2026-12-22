@@ -10,6 +10,7 @@ import { Powers } from "./Powers";
 export function Verdict({ bits, estimate, as: Heading = "h2" }: { bits: number; estimate?: boolean; as?: "h2" | "p" }) {
   const lang = useLocale();
   const rating = rateBits(bits);
+  const [before, after = ""] = t(estimate ? "about {amount} of entropy" : "{amount} of entropy").split("{amount}");
   return (
     <div className="verdict" data-level={rating.level}>
       <Heading className="verdict-word" data-testid="rating">
@@ -20,12 +21,12 @@ export function Verdict({ bits, estimate, as: Heading = "h2" }: { bits: number; 
           <i key={step} data-on={step <= rating.level || undefined} />
         ))}
       </div>
-      <p className="verdict-bits">
+      <p className="verdict-bits" translate="no">
+        {before}
         <strong data-testid="bits">
-          {estimate && bits > 0 ? "≈ " : ""}
           {formatBits(bits, lang)} {bitUnit(bits, lang)}
-        </strong>{" "}
-        <span>{estimate ? t("Estimated entropy") : t("Entropy")}</span>
+        </strong>
+        {after}
       </p>
       <p className="verdict-advice">{t(rating.advice)}</p>
     </div>

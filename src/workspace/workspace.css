@@ -208,8 +208,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 2px 14px;
-  align-content: end;
-  align-items: center;
+  align-items: start;
 }
 .file figcaption strong {
   font: 700 1.25rem / 1.1 var(--display);
@@ -235,7 +234,6 @@
   font: 400 0.9375rem / 1.6 var(--mono);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  word-break: break-all;
 }
 .file pre[data-lines] {
   font-size: 0.875rem;

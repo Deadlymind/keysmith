@@ -71,6 +71,14 @@ export function useBench({ alive, keep, begin }: Options): Bench {
     if (alive && keep) received();
   }, [alive, keep]);
 
+  // Undo and redo change the settings as well, so what is kept follows the bench and not the buttons.
+  const kept = useRef(settings);
+  useEffect(() => {
+    if (!keep || kept.current === settings) return;
+    kept.current = settings;
+    saveSettings({ ...settings, ...habits });
+  }, [keep, settings, habits]);
+
   const { waiting } = cut;
   useEffect(() => {
     if (!waiting) return;
@@ -102,10 +110,7 @@ export function useBench({ alive, keep, begin }: Options): Bench {
     [work, set],
   );
 
-  const change = (next: Settings, label?: string) => {
-    if (keep) saveSettings({ ...next, ...habits });
-    put({ settings: next, cut: cutFor(next, cut) }, label);
-  };
+  const change = (next: Settings, label?: string) => put({ settings: next, cut: cutFor(next, cut) }, label);
 
   return {
     settings,

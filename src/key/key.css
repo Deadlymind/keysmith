@@ -79,7 +79,11 @@
   font-weight: 600;
 }
 
-/* The secret. It is ordinary text, so it can be selected and copied. */
+/* The secret. It is ordinary text: one click marks all of it, ready to be copied. */
+.standing,
+.block-text {
+  user-select: all;
+}
 .standing {
   position: absolute;
   color: var(--pale);
@@ -119,7 +123,7 @@
   text-align: start;
 }
 .block-text {
-  padding-inline: clamp(16px, 4cqi, 64px);
+  padding-inline: max(16px, 5cqi);
   color: var(--pale);
   font: 500 clamp(1.0625rem, 0.8rem + 1.15cqi, 1.75rem) / 1.45 var(--mono);
   overflow-wrap: anywhere;

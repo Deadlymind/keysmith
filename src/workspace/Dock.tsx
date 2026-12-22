@@ -71,9 +71,12 @@ export function Dock({
           ) : bits > 0 ? (
             <a href="#strength" className="dock-strength" translate="no">
               <strong>{t(rateBits(bits).label)}</strong>
-              <span>
-                <Powers text={t("With a stolen database and a fast hash it lasts: {time}", { time: fast.text })} />
-              </span>
+              {/* Nobody keeps the hash of a private key in a database. */}
+              {cut.pair ? null : (
+                <span>
+                  <Powers text={t("With a stolen database and a fast hash it lasts: {time}", { time: fast.text })} />
+                </span>
+              )}
             </a>
           ) : null}
         </div>
