@@ -42,8 +42,3 @@ next-env.d.ts
 
 # local agent settings
 .claude/
-
-# browser tests
-/e2e/.report
-/e2e/.results
-/e2e/.shots

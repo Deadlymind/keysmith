@@ -1,24 +1,40 @@
-import type { Metadata, Viewport } from "next";
-import { Atkinson_Hyperlegible_Mono, Inclusive_Sans, Roboto_Slab, Rokkitt } from "next/font/google";
-import { Arrive } from "@/kit/Arrive";
 import { LanguageRuntime } from "./language";
-import { metaOf, site } from "./meta";
-import { Shell } from "./shell";
+import type { Metadata, Viewport } from "next";
+import { Geist, JetBrains_Mono, Space_Grotesk } from "next/font/google";
+import { ThemeProvider } from "@/components/site/theme-provider";
+import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
+import { siteConfig } from "@/lib/site";
 import "./globals.css";
 
-const rokkitt = Rokkitt({ subsets: ["latin"], display: "swap", variable: "--font-rokkitt" });
-// Rokkitt has no Cyrillic letters. Browsers only fetch this one for a page that needs it.
-const slab = Roboto_Slab({ subsets: ["cyrillic"], preload: false, display: "swap", variable: "--font-cyrillic" });
-const inclusive = Inclusive_Sans({ subsets: ["latin"], display: "swap", variable: "--font-inclusive" });
-// Drawn for people with low vision: 0 and O, 1, l and I cannot be mistaken for each other.
-const atkinson = Atkinson_Hyperlegible_Mono({ subsets: ["latin"], display: "swap", variable: "--font-atkinson" });
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
+const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"] });
+const spaceGrotesk = Space_Grotesk({ variable: "--font-space-grotesk", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(site.url),
-  ...metaOf("/", "Keysmith — Free password and passphrase generator"),
-  keywords: [...site.keywords],
-  applicationName: site.name,
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml", sizes: "any" }], apple: "/icons/apple.png" },
+  metadataBase: new URL(siteConfig.url),
+  title: {
+    default: `${siteConfig.name} — ${siteConfig.tagline}`,
+    template: `%s · ${siteConfig.name}`,
+  },
+  description: siteConfig.description,
+  keywords: siteConfig.keywords,
+  applicationName: siteConfig.name,
+  alternates: { canonical: "/" },
+  openGraph: {
+    type: "website",
+    siteName: siteConfig.name,
+    title: `${siteConfig.name} — ${siteConfig.tagline}`,
+    description: siteConfig.description,
+    url: "/",
+    images: [{ url: "/og.png", width: 1200, height: 630, alt: "Keysmith — free password and passphrase generator" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${siteConfig.name} — ${siteConfig.tagline}`,
+    description: siteConfig.description,
+    images: ["/og.png"],
+  },
   robots: { index: true, follow: true },
   // Secrets are shown on screen: ask browsers not to offer translation, which would send page text away.
   other: { google: "notranslate" },
@@ -26,17 +42,24 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#e1e9e8" },
-    { media: "(prefers-color-scheme: dark)", color: "#0e2930" },
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e1118" },
   ],
 };
 
-export default function Layout({ children }: LayoutProps<"/">) {
+export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" translate="no" className={`${rokkitt.variable} ${slab.variable} ${inclusive.variable} ${atkinson.variable}`} suppressHydrationWarning>
-      <body>
-        <Arrive />
-        <Shell>{children}</Shell>
+    <html
+      lang="en"
+      translate="no"
+      suppressHydrationWarning
+      className={`${geistSans.variable} ${jetbrainsMono.variable} ${spaceGrotesk.variable} h-full antialiased`}
+    >
+      <body className="flex min-h-full flex-col">
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+          <TooltipProvider delayDuration={300}>{children}</TooltipProvider>
+          <Toaster position="bottom-right" richColors closeButton />
+        </ThemeProvider>
         <LanguageRuntime />
       </body>
     </html>
