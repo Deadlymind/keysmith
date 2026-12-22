@@ -37,7 +37,7 @@ export const subjects: { id: string; title: string; questions: Question[] }[] = 
     questions: [
       {
         q: "Where does the randomness come from?",
-        a: "From crypto.getRandomValues, the cryptographically secure random number generator built into every modern browser, which draws on the operating system's entropy. Keysmith never uses Math.random. It counts all the passwords your settings allow and draws one number in that range, so each of them is exactly equally likely.",
+        a: "From crypto.getRandomValues, the cryptographically secure random number generator built into every modern browser, which draws on the operating system's entropy. Math.random, which is not made for secrets, never has a part in one. Keysmith counts all the passwords your settings allow and draws one number in that range, so each of them is exactly equally likely.",
       },
       {
         q: "What is entropy, and how many bits do I need?",

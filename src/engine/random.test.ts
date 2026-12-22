@@ -147,12 +147,16 @@ describe("helpers", () => {
 });
 
 describe("source code", () => {
-  it("contains no call to Math.random anywhere in src", () => {
+  it("contains no call to Math.random, and what makes secrets takes nothing from the kit, which has one", () => {
     const offenders: string[] = [];
+    const engine = path.resolve(import.meta.dirname);
+    const kit = path.resolve(engine, "../kit");
     const walk = (dir: string) => {
       for (const name of readdirSync(dir)) {
         const full = path.join(dir, name);
+        if (full === kit) continue;
         if (statSync(full).isDirectory()) walk(full);
+        else if (full.startsWith(engine) && /from "(@|\.\.)\/kit/.test(readFileSync(full, "utf8"))) offenders.push(full);
         else if (/\.(ts|tsx)$/.test(name) && !name.endsWith(".test.ts") && /Math\s*\.\s*random\s*\(/.test(readFileSync(full, "utf8"))) offenders.push(full);
       }
     };

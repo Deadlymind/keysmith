@@ -1,7 +1,7 @@
 import { LIMITS } from "./limits";
 import type { Pair, PairKind } from "./pairs";
 import { fromDice, planPassphrase, SEPARATORS, type PassphraseOptions, type WordCase } from "./passphrase";
-import { DEFAULT_SYMBOLS, parseSymbolSet, planPassword, SET_IDS, type PasswordOptions, type SetId, type SiteRules } from "./password";
+import { DEFAULT_SYMBOLS, parseSymbolSet, planPassword, SET_IDS, type PasswordChoices, type PasswordOptions, type SetId, type SiteRules } from "./password";
 import { MAX_MASK, planPattern, type PatternOptions } from "./pattern";
 import { planPin, type PinOptions } from "./pin";
 import type { Plan } from "./plan";
@@ -107,10 +107,27 @@ function record(value: unknown): Record<string, unknown> {
   return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : {};
 }
 
+function passwordChoices(value: unknown): PasswordChoices {
+  const d = DEFAULT_SETTINGS.password;
+  const raw = record(value);
+  return {
+    length: int(raw.length, LIMITS.password.min, LIMITS.password.max, d.length),
+    lower: bool(raw.lower, d.lower),
+    upper: bool(raw.upper, d.upper),
+    digits: bool(raw.digits, d.digits),
+    symbols: bool(raw.symbols, d.symbols),
+    symbolSet: text(raw.symbolSet, 128, d.symbolSet),
+    excludeLookalikes: bool(raw.excludeLookalikes, d.excludeLookalikes),
+    requireEach: bool(raw.requireEach, d.requireEach),
+    noRepeats: bool(raw.noRepeats, d.noRepeats),
+  };
+}
+
 function siteRules(value: unknown): SiteRules | null {
   if (value === null || typeof value !== "object") return null;
   const raw = record(value);
   const need = record(raw.need);
+  const was = record(raw.was);
   const min = int(raw.min, 1, NO_LIMIT, 1);
   const counts = Object.fromEntries(SET_IDS.map((id) => [id, int(need[id], 0, LIMITS.password.max, 0)])) as Record<SetId, number>;
   return {
@@ -120,6 +137,7 @@ function siteRules(value: unknown): SiteRules | null {
     start: oneOf(raw.start, ["any", "letter", "upper"], "any"),
     run: int(raw.run, 0, LIMITS.password.max, 0),
     avoid: parseSymbolSet(text(raw.avoid, 128, "")).join(""),
+    ...(was.before && was.followed ? { was: { before: passwordChoices(was.before), followed: passwordChoices(was.followed) } } : {}),
   };
 }
 
@@ -141,18 +159,7 @@ export function sanitizeSettings(input: unknown): Settings {
   const bytes = record(secret.bytes);
   return {
     mode: oneOf(raw.mode, MODES, d.mode),
-    password: {
-      length: int(password.length, LIMITS.password.min, LIMITS.password.max, d.password.length),
-      lower: bool(password.lower, d.password.lower),
-      upper: bool(password.upper, d.password.upper),
-      digits: bool(password.digits, d.password.digits),
-      symbols: bool(password.symbols, d.password.symbols),
-      symbolSet: text(password.symbolSet, 128, d.password.symbolSet),
-      excludeLookalikes: bool(password.excludeLookalikes, d.password.excludeLookalikes),
-      requireEach: bool(password.requireEach, d.password.requireEach),
-      noRepeats: bool(password.noRepeats, d.password.noRepeats),
-      site: siteRules(password.site),
-    },
+    password: { ...passwordChoices(password), site: siteRules(password.site) },
     passphrase: {
       words: int(passphrase.words, LIMITS.passphrase.min, LIMITS.passphrase.max, d.passphrase.words),
       separator: oneOf(

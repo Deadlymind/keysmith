@@ -6,7 +6,7 @@
  */
 import { t } from "../i18n";
 import { LIMITS } from "./limits";
-import { SET_IDS, type PasswordOptions, type SetId, type SiteRules } from "./password";
+import { SET_IDS, type PasswordChoices, type PasswordOptions, type SetId, type SiteRules } from "./password";
 import { readNotation } from "./rules-notation";
 import { readSentences } from "./rules-sentences";
 
@@ -28,6 +28,8 @@ export interface Found {
   sets: Partial<Record<SetId, boolean>>;
   /** The only symbols that are accepted. */
   symbols: string;
+  /** They were only given as examples. */
+  examples: boolean;
   avoid: string;
   start: SiteRules["start"];
   run: number;
@@ -45,6 +47,7 @@ export const emptyFound = (source: string): Found => ({
   need: { lower: 0, upper: 0, digits: 0, symbols: 0 },
   sets: {},
   symbols: "",
+  examples: false,
   avoid: "",
   start: "any",
   run: 0,
@@ -73,6 +76,8 @@ export interface Reading {
   kept: Fact[];
   /** Rules that no setting can guarantee, with what to do. */
   open: Fact[];
+  /** Rules that exclude each other. Nobody can keep both, so neither is followed. */
+  clash: Fact[];
   /** Passages that were not understood. */
   unread: string[];
   /** Everything the generator needs. Null when nothing was understood. */
@@ -94,7 +99,7 @@ function followedFacts(found: Found): Fact[] {
     const value = [
       found.sets[id] === false && need === 0 && t("not allowed"),
       need > 0 && t("at least {count}", { count: need }),
-      only && t("only {symbols}", { symbols: only }),
+      only && (found.examples ? t("for example {symbols}", { symbols: only }) : t("only {symbols}", { symbols: only })),
       id === "symbols" && found.sets[id] === true && need === 0 && !only && t("allowed"),
     ].filter(Boolean);
     if (value.length > 0) add(id, t(SET_NAMES[id]), value.join(", "));
@@ -114,11 +119,41 @@ function otherFacts(found: Found, list: readonly (readonly [FactId, string, stri
   });
 }
 
+/** Takes out of `found` what contradicts itself, and says what it was. */
+function takeClashes(found: Found): Fact[] {
+  const facts: Fact[] = [];
+  const add = (id: FactId, label: string, value: string) => facts.push({ id, label, value, spans: found.spans.get(id) ?? [] });
+  const { min, max } = found;
+  if (min !== null && max !== null && min > max) {
+    add("length", t("Length"), t("at least {min}, but at most {max}", { min, max }));
+    found.min = null;
+    found.max = null;
+  }
+  for (const id of SET_IDS) {
+    if (found.need[id] === 0 || found.sets[id] !== false) continue;
+    add(id, t(SET_NAMES[id]), t("asked for, but not allowed"));
+    found.need[id] = 0;
+    delete found.sets[id];
+  }
+  const asked = SET_IDS.reduce((sum, id) => sum + found.need[id], 0);
+  if (found.max !== null && asked > found.max) {
+    add("length", t("Length"), t("at most {max}, but {count} characters are asked for", { max: found.max, count: asked }));
+    found.max = null;
+    found.need = emptyFound("").need;
+  }
+  if (found.start !== "any" && found.sets.upper === false && (found.start === "upper" || found.sets.lower === false)) {
+    add("start", t("First character"), t("a letter, but letters are not allowed"));
+    found.start = "any";
+  }
+  return facts;
+}
+
 export const MAX_RULES = 4000;
 
 export function readRules(input: string): Reading {
   const text = input.slice(0, MAX_RULES);
   const found = readNotation(text) ?? readSentences(text);
+  const clash = takeClashes(found);
   const followed = followedFacts(found);
   const kept = otherFacts(found, [
     ["kinds", "Several kinds of characters", "one of each kind is used"],
@@ -137,8 +172,9 @@ export function readRules(input: string): Reading {
     followed,
     kept,
     open,
+    clash,
     unread: [...found.unread].sort((a, b) => a.from - b.from).map(({ from, to }) => text.slice(from, to).replace(/\s+/g, " ").trim()),
-    found: followed.length + kept.length + open.length > 0 ? found : null,
+    found: followed.length + kept.length + open.length + clash.length > 0 ? found : null,
   };
 }
 
@@ -171,33 +207,38 @@ export function lengthRange(site: SiteRules | null): { min: number; max: number 
 /** 20 characters, or as close to it as the site lets us. */
 const GOOD_LENGTH = 20;
 
-/** The settings that follow from a reading. Sets the site does not mention stay as they are. */
+const choicesOf = ({ length, lower, upper, digits, symbols, symbolSet, excludeLookalikes, requireEach, noRepeats }: PasswordChoices): PasswordChoices => ({ length, lower, upper, digits, symbols, symbolSet, excludeLookalikes, requireEach, noRepeats });
+
+/** The settings that follow from a reading. What the site does not mention stays as it is, and a length is never cut without need. */
 export function follow(found: Found, now: PasswordOptions): PasswordOptions {
   const site = siteRulesOf(found);
   const range = lengthRange(site);
-  const next: PasswordOptions = {
-    ...now,
-    length: Math.min(range.max, Math.max(range.min, GOOD_LENGTH)),
+  const wish = found.min === null && found.max === null ? now.length : Math.max(now.length, GOOD_LENGTH);
+  const next: PasswordChoices = {
+    ...choicesOf(now),
+    length: Math.min(range.max, Math.max(range.min, wish)),
     // "Three of these four kinds" is kept by using one of each.
     requireEach: now.requireEach || found.spans.has("kinds"),
     noRepeats: now.noRepeats || found.distinct,
-    site,
   };
   for (const id of SET_IDS) next[id] = found.sets[id] ?? (site.need[id] > 0 || now[id]);
   if (found.symbols) next.symbolSet = found.symbols;
-  return next;
+  return { ...next, site: { ...site, was: { before: choicesOf(now), followed: next } } };
 }
 
-/**
- * The way back from `follow`: the settings from before the rules, with everything that somebody
- * has changed by hand since then. `followed` is what the rules had made of them.
- */
-export function withoutRules(before: PasswordOptions, followed: PasswordOptions, now: PasswordOptions): PasswordOptions {
-  const next: PasswordOptions = { ...before };
-  const take = <K extends keyof PasswordOptions>(key: K) => {
+/** The same settings, but the way back from them leads to somebody's own. */
+export function followedFrom(own: PasswordOptions, options: PasswordOptions): PasswordOptions {
+  if (!options.site) return options;
+  return { ...options, site: { ...options.site, was: { before: choicesOf(withoutRules(own)), followed: choicesOf(options) } } };
+}
+
+/** The way back from `follow`: the settings from before the rules, with everything that somebody has changed by hand since then. */
+export function withoutRules(now: PasswordOptions): PasswordOptions {
+  const was = now.site?.was;
+  const next = choicesOf(was ? was.before : now);
+  const take = <K extends keyof PasswordChoices>(key: K, followed: PasswordChoices) => {
     if (now[key] !== followed[key]) next[key] = now[key];
   };
-  for (const key of Object.keys(now) as (keyof PasswordOptions)[]) take(key);
-  next.site = null;
-  return next;
+  if (was) for (const key of Object.keys(next) as (keyof PasswordChoices)[]) take(key, was.followed);
+  return { ...next, site: null };
 }

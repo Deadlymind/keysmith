@@ -44,6 +44,8 @@ export type Meaning =
   | "i" // nothing about the password itself
   | "T" // of the following kinds
   | "z" // for example
+  | "O" // other, more: "no other symbols"
+  | "k" // may, when the verb comes later: "darf Ziffern enthalten"
   | "x"; // a phrase that would otherwise be misread
 
 export interface Lexicon {
@@ -97,6 +99,7 @@ export const lexicons: Record<string, Lexicon> = {
       T: "of the following|the following|following|of these|of the four|of the five|of these four|out of|categories|character types|types of characters|types|kinds of characters|kinds|groups|character classes|classes|criteria|requirements",
       x: "password|passwords|a number of|number of|be blank|blank|be empty|empty|required|match|and so on|leading|trailing",
       z: "for example|for instance|such as|like|including but not limited to",
+      O: "other|others|any other|another|further",
     },
     numbers: {
       1: "one|a single|single",
@@ -189,6 +192,7 @@ export const lexicons: Record<string, Lexicon> = {
       T: "des suivants|des criteres suivants|parmi les suivants|parmi les|parmi|suivants|suivantes|des elements suivants|types de caracteres|categories|criteres|types|des quatre",
       x: "mot de passe|mots de passe|nombre de|vide|obligatoire",
       z: "par exemple|comme|tels que|telles que",
+      O: "autre|autres|d autres",
     },
     numbers: { 1: "un|une|un seul|une seule", 2: "deux|deux fois", 3: "trois|trois fois", 4: "quatre", 5: "cinq", 6: "six", 7: "sept", 8: "huit", 9: "neuf", 10: "dix", 11: "onze", 12: "douze", 13: "treize", 14: "quatorze", 15: "quinze", 16: "seize", 20: "vingt" },
     signs: { "-": "tirets|tiret|traits d union|trait d union", _: "tirets bas|tiret bas|soulignes|underscore", ".": "points|point", ",": "virgules|virgule", "'": "apostrophes|apostrophe", "/": "barres obliques|barre oblique", "\\": "barres obliques inversees|barre oblique inversee|antislash", "@": "arobases|arobase", "!": "point d exclamation|points d exclamation", "?": "point d interrogation|points d interrogation", "'\"": "guillemets", "()": "parentheses|parenthese", "[]": "crochets", "{}": "accolades", "<>": "chevrons", "#": "dieses|diese", "*": "asterisques|asterisque", "&": "esperluettes|esperluette", ";": "points virgules|point virgule" },
@@ -234,6 +238,8 @@ export const lexicons: Record<string, Lexicon> = {
       T: "der folgenden|folgenden|folgende|folgender|der vier|zeichenarten|zeichentypen|zeichengruppen|kategorien|kriterien|arten",
       x: "passwort|passworter|passworts|kennwort|kennworter|leer|erforderlich|notig|bitte",
       z: "zum beispiel|beispielsweise|wie etwa|etwa",
+      O: "andere|anderen|anderes|weitere|weiteren|sonstige|sonstigen|ubrigen",
+      k: "darf|durfen|kann|konnen",
     },
     numbers: {
       1: "ein|eine|einen|einem|einer|eines|eins",
@@ -296,6 +302,7 @@ export const lexicons: Record<string, Lexicon> = {
       T: "de los siguientes|de las siguientes|siguientes|de los cuatro|tipos de caracteres|tipos|categorias|criterios|requisitos",
       x: "contrasena|contrasenas|clave|vacia|obligatoria|por favor",
       z: "por ejemplo|como|tales como",
+      O: "otro|otros|otra|otras|demas",
     },
     numbers: { 1: "un|una|uno", 2: "dos|dos veces", 3: "tres|tres veces", 4: "cuatro", 5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez", 11: "once", 12: "doce", 13: "trece", 14: "catorce", 15: "quince", 16: "dieciseis", 20: "veinte" },
     signs: { "-": "guiones|guion", _: "guiones bajos|guion bajo", ".": "puntos|punto", ",": "comas|coma", "'": "apostrofos|apostrofo", "/": "barras|barra", "\\": "barras invertidas|barra invertida", "'\"": "comillas", "@": "arrobas|arroba", "()": "parentesis", "[]": "corchetes", "{}": "llaves", "#": "almohadillas|almohadilla", "*": "asteriscos|asterisco", ";": "punto y coma" },
@@ -340,6 +347,7 @@ export const lexicons: Record<string, Lexicon> = {
       T: "dei seguenti|delle seguenti|seguenti|tipi di caratteri|tipi|categorie|criteri|requisiti",
       x: "password|parola d ordine|vuota|obbligatoria|per favore",
       z: "per esempio|ad esempio|come",
+      O: "altro|altri|altra|altre|ulteriori",
     },
     numbers: { 1: "un|uno|una", 2: "due|due volte", 3: "tre|tre volte", 4: "quattro", 5: "cinque", 6: "sei", 7: "sette", 8: "otto", 9: "nove", 10: "dieci", 11: "undici", 12: "dodici", 13: "tredici", 14: "quattordici", 15: "quindici", 16: "sedici", 20: "venti" },
     signs: { "-": "trattini|trattino", _: "trattini bassi|trattino basso|underscore", ".": "punti|punto", ",": "virgole|virgola", "'": "apostrofi|apostrofo", "/": "barre|barra", "\\": "barra rovesciata|barre rovesciate", "'\"": "virgolette", "@": "chiocciola", "()": "parentesi tonde", "[]": "parentesi quadre", "{}": "parentesi graffe", "#": "cancelletto", "*": "asterischi|asterisco", ";": "punto e virgola", "!": "punto esclamativo|punti esclamativi", "?": "punto interrogativo|punti interrogativi" },
@@ -384,6 +392,7 @@ export const lexicons: Record<string, Lexicon> = {
       T: "dos seguintes|das seguintes|seguintes|tipos de caracteres|tipos|categorias|criterios|requisitos",
       x: "senha|senhas|palavra passe|palavras passe|palavra chave|vazia|obrigatoria|por favor",
       z: "por exemplo|como|tais como",
+      O: "outro|outros|outra|outras|demais",
     },
     numbers: { 1: "um|uma", 2: "dois|duas|duas vezes", 3: "tres|tres vezes", 4: "quatro", 5: "cinco", 6: "seis", 7: "sete", 8: "oito", 9: "nove", 10: "dez", 11: "onze", 12: "doze", 13: "treze", 14: "catorze|quatorze", 15: "quinze", 16: "dezesseis|dezasseis", 20: "vinte" },
     signs: { "-": "hifens|hifen|tracos|traco", _: "sublinhados|sublinhado|underline|underscore", ".": "pontos|ponto", ",": "virgulas|virgula", "'": "apostrofos|apostrofo", "/": "barras|barra", "\\": "barras invertidas|barra invertida", "'\"": "aspas", "@": "arroba", "()": "parenteses", "[]": "colchetes", "{}": "chaves", "#": "cerquilha|cardinal", "*": "asteriscos|asterisco", ";": "ponto e virgula", "!": "ponto de exclamacao|pontos de exclamacao", "?": "ponto de interrogacao|pontos de interrogacao" },
@@ -429,6 +438,8 @@ export const lexicons: Record<string, Lexicon> = {
       T: "van de volgende|de volgende|soorten tekens|soorten|categorieen|criteria|van de vier",
       x: "wachtwoord|wachtwoorden|leeg|verplicht|alstublieft|alsjeblieft",
       z: "bijvoorbeeld|zoals",
+      O: "andere|overige",
+      k: "mag|mogen|kan|kunnen",
     },
     numbers: { 1: "een", 2: "twee|twee keer|tweemaal", 3: "drie|drie keer|driemaal", 4: "vier", 5: "vijf", 6: "zes", 7: "zeven", 8: "acht", 9: "negen", 10: "tien", 11: "elf", 12: "twaalf", 13: "dertien", 14: "veertien", 15: "vijftien", 16: "zestien", 20: "twintig" },
     signs: { "-": "koppeltekens|koppelteken|streepjes|streepje", _: "underscores|underscore|onderstrepingsteken", ".": "punten|punt", ",": "komma s|komma", "'": "apostrof", "/": "schuine strepen|schuine streep", "\\": "backslashes|backslash", "'\"": "aanhalingstekens", "@": "apenstaartje", "()": "ronde haakjes|haakjes", "[]": "vierkante haken", "{}": "accolades", "#": "hekje|hekjes", "*": "sterretjes|sterretje|asterisk", ";": "puntkomma s|puntkomma", "!": "uitroeptekens|uitroepteken", "?": "vraagtekens|vraagteken" },

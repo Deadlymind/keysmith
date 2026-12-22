@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { type PasswordOptions, planPassword } from "@/engine/password";
 import { type ReadyPlan, textOf } from "@/engine/plan";
 import { cryptoRng } from "@/engine/random";
-import { follow, MAX_RULES, readRules } from "@/engine/rules";
+import { follow, followedFrom, MAX_RULES, readRules } from "@/engine/rules";
 import { DEFAULT_SETTINGS, loadSettings } from "@/engine/settings";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
@@ -30,6 +30,10 @@ function optionsFor(text: string): PasswordOptions | null {
 function Made({ options, plan }: { options: PasswordOptions; plan: ReadyPlan }) {
   const [pieces, setPieces] = useState(() => plan.make(cryptoRng));
   const text = textOf(pieces);
+  const take = () => {
+    const own = loadSettings();
+    handOver({ settings: { ...own, mode: "password", password: followedFrom(own.password, options) }, cut: cutOf(pieces, plan.bits) });
+  };
   return (
     <>
       <p className="made" data-testid="made">
@@ -39,7 +43,7 @@ function Made({ options, plan }: { options: PasswordOptions; plan: ReadyPlan }) 
         {lengthOf(text)}
       </p>
       <div className="row">
-        <Link href="/generator/" className="tag" onClick={() => handOver({ settings: { ...loadSettings(), mode: "password", password: options }, cut: cutOf(pieces, plan.bits) })}>
+        <Link href="/generator/" className="tag" onClick={take}>
           Use these rules in the generator
         </Link>
         <button type="button" className="btn" onClick={() => setPieces(plan.make(cryptoRng))}>
@@ -71,14 +75,16 @@ export function Notice() {
           <p className="notice-from" translate="no">
             Grumble &amp; Sons Savings Bank
           </p>
-          <MarkedText label={t("Password rules of the site")} value={text} spans={reading.followed.flatMap((fact) => fact.spans)} max={MAX_RULES} onChange={setText} />
+          <MarkedText label={t("Password rules of the site")} value={text} spans={reading.followed.flatMap((fact) => fact.spans)} wrong={reading.clash.flatMap((fact) => fact.spans)} max={MAX_RULES} onChange={setText} />
         </div>
         <div className="notice-read">
           {reading.found || reading.unread.length > 0 ? <Understood reading={reading} /> : <p className="note">No rule found in this text. Try the sentence that names the length.</p>}
         </div>
         <div className="notice-made">
           <h3>Cut to these rules</h3>
-          {plan?.ok && options ? (
+          {reading.clash.length > 0 ? (
+            <p className="note">No password can keep rules that contradict each other.</p>
+          ) : plan?.ok && options ? (
             alive ? (
               <Made key={text} options={options} plan={plan} />
             ) : (

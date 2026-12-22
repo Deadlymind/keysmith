@@ -12,21 +12,19 @@ import { useLocale } from "@/use-locale";
 export function SiteRulesPanel({ options, onChange }: { options: PasswordOptions; onChange: (next: PasswordOptions, label?: string) => void }) {
   useLocale();
   const [text, setText] = useState("");
-  /** The settings from before the rules, and what the rules made of them. Editing the text never piles one reading on another. */
-  const [basis, setBasis] = useState<{ before: PasswordOptions; followed: PasswordOptions } | null>(null);
+  /** Whether the rules in force came from this text, or are left from an earlier visit. */
+  const [fromText, setFromText] = useState(false);
   const reading = readRules(text);
   const { site } = options;
-  const free = () => (site && basis ? withoutRules(basis.before, basis.followed, options) : { ...options, site: null });
 
   const write = (next: string) => {
     setText(next);
     const { found } = readRules(next);
-    const before = free();
-    if (found) {
-      const followed = follow(found, before);
-      setBasis({ before, followed });
-      onChange(followed, "site-rules");
-    } else if (site && basis) onChange(before, "site-rules");
+    // Always from the settings before the rules: editing the text never piles one reading on another.
+    const before = withoutRules(options);
+    if (found) onChange(follow(found, before), "site-rules");
+    else if (site && fromText) onChange(before, "site-rules");
+    setFromText(found !== null);
   };
 
   return (
@@ -36,6 +34,7 @@ export function SiteRulesPanel({ options, onChange }: { options: PasswordOptions
         label={t("Paste the site’s password rules")}
         value={text}
         spans={site ? reading.followed.flatMap((fact) => fact.spans) : []}
+        wrong={reading.clash.flatMap((fact) => fact.spans)}
         placeholder={t("8 to 16 characters, at least one digit, no spaces")}
         max={MAX_RULES}
         onChange={write}
@@ -70,8 +69,8 @@ export function SiteRulesPanel({ options, onChange }: { options: PasswordOptions
           className="btn small"
           onClick={() => {
             setText("");
-            setBasis(null);
-            onChange(free());
+            setFromText(false);
+            onChange(withoutRules(options));
           }}
         >
           Drop these rules

@@ -579,6 +579,10 @@
   background: color-mix(in srgb, var(--brass) 58%, transparent);
   box-shadow: 0 2px 0 var(--brass-dark);
 }
+.marked-field mark[data-tone="bad"] {
+  background: color-mix(in srgb, var(--bad) 32%, transparent);
+  box-shadow: 0 2px 0 var(--bad);
+}
 .marked-field textarea {
   position: relative;
   resize: none;
@@ -608,6 +612,9 @@
 }
 .facts[data-tone="bad"] h3 {
   color: var(--bad);
+}
+.facts > p {
+  margin-block-end: 8px;
 }
 
 /* What is left of the time until the clipboard is emptied */

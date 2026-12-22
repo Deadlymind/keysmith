@@ -28,9 +28,12 @@ export interface SiteRules {
   run: number;
   /** Characters that are not allowed. */
   avoid: string;
+  /** The settings from before the rules, and what the rules made of them. This is the way back. */
+  was?: { before: PasswordChoices; followed: PasswordChoices };
 }
 
-export interface PasswordOptions extends Record<SetId, boolean> {
+/** Everything that somebody can set by hand. */
+export interface PasswordChoices extends Record<SetId, boolean> {
   length: number;
   /** The symbols to draw from when `symbols` is on. */
   symbolSet: string;
@@ -38,6 +41,9 @@ export interface PasswordOptions extends Record<SetId, boolean> {
   /** Every selected set appears at least once. */
   requireEach: boolean;
   noRepeats: boolean;
+}
+
+export interface PasswordOptions extends PasswordChoices {
   site: SiteRules | null;
 }
 

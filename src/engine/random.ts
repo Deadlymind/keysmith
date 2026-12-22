@@ -2,7 +2,7 @@
  * Unbiased random numbers from the browser's cryptographic generator.
  *
  * Everything Keysmith generates goes through `Rng.int`, and the only entropy source in this
- * file is `crypto.getRandomValues`. `Math.random` is never used.
+ * file is `crypto.getRandomValues`. Nothing here or in the files that use it calls `Math.random`.
  */
 
 /** A source of uniformly distributed integers. */

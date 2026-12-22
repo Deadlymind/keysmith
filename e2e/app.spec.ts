@@ -536,6 +536,33 @@ test("reads the rules of a website the right way round", async ({ page }) => {
   await expect(lookalikes).toBeChecked();
 });
 
+test("points out rules that contradict each other, and still knows the way back after a reload", async ({ page }) => {
+  await open(page);
+  const rules = page.getByLabel("Paste the site’s password rules");
+  const symbols = page.locator(".plate").filter({ hasText: "Symbols" }).getByRole("checkbox");
+  await rules.fill("At least 14 characters, one digit, at most 10 characters. No special characters allowed. At least one symbol.");
+  const clash = page.getByTestId("understood").locator('.facts[data-tone="bad"]');
+  await expect(clash).toContainText("These rules contradict each other");
+  await expect(clash).toContainText("at least 14, but at most 10");
+  await expect(clash).toContainText("asked for, but not allowed");
+  await expect(page.locator('.marked-field mark[data-tone="bad"]')).toHaveCount(4);
+  // Neither side is followed.
+  await expect(page.getByTestId("secret-length")).toHaveText("20 characters");
+  await expect(symbols).toBeChecked();
+  await rules.scrollIntoViewIfNeeded();
+  await shoot(page, "generator-clash");
+
+  await rules.fill("8 to 12 characters, letters and digits only");
+  await expect(page.getByTestId("secret-length")).toHaveText("12 characters");
+  await expect(symbols).not.toBeChecked();
+  await page.reload();
+  await settle(page);
+  await expect(page.getByTestId("secret-length")).toHaveText("12 characters");
+  await page.getByRole("button", { name: "Drop these rules" }).click();
+  await expect(page.getByTestId("secret-length")).toHaveText("20 characters");
+  await expect(symbols).toBeChecked();
+});
+
 test("explains itself on the home page", async ({ page }) => {
   // Somebody who has been here before, with settings of their own.
   await open(page, "/generator/?make=env");

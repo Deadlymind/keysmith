@@ -257,7 +257,7 @@ function tokensOf(text: string, dictionary: Dictionary): { tokens: Token[]; know
         continue;
       }
       const previous = tokens.at(-1)?.kind ?? "";
-      const { signs, weak } = signsIn(rest, /[&G!^vo]/.test(previous) || (previous === "," && tokens.at(-2)?.kind === "G"), last && end < plain.length);
+      const { signs, weak } = signsIn(rest, /[&G!^voz]/.test(previous) || (previous === "," && tokens.at(-2)?.kind === "G") || tokens.at(-2)?.kind === "O", last && end < plain.length);
       if (/[&+/!?;:,()"]|\.(?=\s|$|\))| - |،/.test(rest)) settle(true);
       const lead = /^(?:\s*(?=:))?([:,;.])\s/.exec(rest);
       if (lead?.[1] === "." && signs) push(ABBREVIATIONS.has(before) ? "," : "|", from, from + lead[0].length);
@@ -286,6 +286,7 @@ function tidied(tokens: readonly Token[], text: string): Token[] {
   const covers: Partial<Record<Kind, string>> = { A: "UL", E: "UL", U: "U", L: "L", D: "D", Q: "ULD" };
   let explained: Kind | undefined;
   let example = false;
+  let repeated = false;
   tokens.forEach((token, index) => {
     const next = tokens.slice(index + 1).find((one) => one.kind !== "x" && one.kind !== "u");
     if (token.kind === "x") return;
@@ -295,6 +296,19 @@ function tidied(tokens: readonly Token[], text: string): Token[] {
     }
     if (token.kind === "|") example = false;
     if (token.kind === "G" && example) token = { ...token, example };
+    // "No other symbols" says something, "another site" does not.
+    if (token.kind === "O" && !(next && /[SGCULEADQ]/.test(next.kind))) return;
+    // "Eight (8) characters"
+    if (token.kind === "N" && text[token.from - 1] === "(" && text[token.to] === ")") {
+      const said = out.findLastIndex((one) => one.kind !== ",");
+      if (out[said]?.kind === "N" && out[said].value === token.value) {
+        out.length = said + 1;
+        repeated = true;
+        return;
+      }
+    }
+    if (token.kind === "," && repeated && !token.signs) return;
+    repeated = false;
     if (token.kind === "&" && token.signs && (!/[ULEADSQC_PWHNi]/.test(out.at(-1)?.kind ?? "") || !next || /[&,|]/.test(next.kind))) token = { ...token, kind: "G" };
     if (token.article && !(next && countable.has(next.kind))) return;
     if (token.kind === "b" && next?.kind !== "N") return;
@@ -342,6 +356,24 @@ function tidied(tokens: readonly Token[], text: string): Token[] {
   });
 }
 
+/**
+ * German and Dutch put the verb last: "darf Buchstaben und Ziffern enthalten" is "may contain letters
+ * and digits". In a sentence that says more than this, "darf" says nothing of its own.
+ */
+function verbsInFront(tokens: readonly Token[]): Token[] {
+  const out = [...tokens];
+  for (let at = out.length - 1; at >= 0; at -= 1) {
+    if (out[at].kind !== "k") continue;
+    let verb = at + 1;
+    while (verb < out.length && /[ULEADSQG_&,T]/.test(out[verb].kind)) verb += 1;
+    if (verb > at + 1 && out[verb]?.kind === "M") {
+      out.splice(verb, 1);
+      out[at] = { ...out[at], kind: "v" };
+    } else out.splice(at, 1);
+  }
+  return out;
+}
+
 /** A heading such as "Must not contain:" also speaks for the lines below it. */
 function clausesOf(tokens: readonly Token[]): Token[][] {
   const clauses: Token[][] = [[]];
@@ -372,6 +404,49 @@ const rowOf = (tokens: readonly Token[]) => tokens.map((token) => token.kind).jo
 
 const LETTERS: Partial<Record<Kind, readonly SetId[]>> = { U: ["upper"], L: ["lower"], E: ["upper", "lower"], A: ["lower"], D: ["digits"], S: ["symbols"], G: ["symbols"], Q: ["lower", "digits"] };
 const ALL_OF: Partial<Record<Kind, readonly SetId[]>> = { ...LETTERS, A: ["upper", "lower"], Q: ["upper", "lower", "digits"] };
+
+/** What the whole text says. Some of it only makes sense when every clause has been read. */
+interface State {
+  text: string;
+  alphanumeric: boolean;
+  /** The kinds of characters that were asked for. */
+  named: Set<SetId>;
+  /** "No other symbols", "no other characters". */
+  others: { kinds: string; where: Span }[];
+}
+
+const NAMED = "[SGCULEADQ](?:[,&]*[SGCULEADQ_])*";
+const OTHERS = new RegExp(`(?:[!^][M,TCv]*O+(${NAMED})[,CM]*[v^]*|O+(${NAMED})[,CM]*\\^)(?![,CMv^]*!)`);
+
+/** Takes "no other symbols are allowed" out of a clause and puts it aside for the end. */
+function withoutOthers(clause: Token[], state: State): Token[] {
+  // "No other symbols than - and _" is "no symbols except - and _".
+  const except = /^(.*![M,TCv]*)O+S(?=G)/.exec(rowOf(clause));
+  const listed = clause[except?.[0].length ?? -1];
+  if (listed && !listed.example) return [...clause.slice(0, clause.indexOf(listed)).filter((token) => token.kind !== "O"), { ...listed, kind: "!", signs: "", to: listed.from }, ...clause.slice(clause.indexOf(listed))];
+  const match = OTHERS.exec(rowOf(clause));
+  const inside = match ? clause.slice(match.index, match.index + match[0].length) : [];
+  if (match) state.others.push({ kinds: match[1] ?? match[2], where: { from: inside[0].from, to: inside[inside.length - 1].to } });
+  return clause.filter((token) => token.kind !== "O" && !inside.includes(token));
+}
+
+/** Nothing but what the text names. */
+function closeOff(found: Found, { named, others }: State): void {
+  for (const { kinds, where } of others) {
+    if (/_/.test(kinds)) note(found, "spaces", where);
+    const listed = found.symbols !== "";
+    if (/C/.test(kinds)) {
+      for (const id of SET_IDS) {
+        if (named.has(id) || found.sets[id] || (id === "symbols" && listed)) continue;
+        found.sets[id] = false;
+        note(found, id, where);
+      }
+    } else if (/[SG]/.test(kinds) && (listed || !named.has("symbols"))) {
+      if (!listed) found.sets.symbols = false;
+      note(found, "symbols", where);
+    } else found.unread.push(where);
+  }
+}
 
 /** "The PIN has 4 digits", "consists of 6 digits": digits and nothing else. */
 const PURE = /\bpins?\b|consist|compos|besteh|compuest|bestaa/i;
@@ -415,8 +490,8 @@ function sifted(clause: Token[], found: Found): Token[] {
   return clause.filter((token, index) => !out.has(index) && token.kind !== "?");
 }
 
-function readClause(whole: Token[], found: Found, state: { text: string; alphanumeric: boolean }): void {
-  const clause = sifted(whole, found);
+function readClause(whole: Token[], found: Found, state: State): void {
+  const clause = sifted(withoutOthers(whole, state), found);
   const complete = rowOf(clause);
   let row = complete;
   const span = (from: number, to: number): Span => {
@@ -433,6 +508,9 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
   };
   const numbers = (tokens: readonly Token[]) => tokens.filter((token) => token.kind === "N").map((token) => token.value);
   const signs = (tokens: readonly Token[]) => tokens.map((token) => (token.kind === "G" ? token.signs : "")).join("");
+  const asked = (kind: Kind) => {
+    for (const id of ALL_OF[kind] ?? []) state.named.add(id);
+  };
   const atLeast = (count: number, where: Span) => {
     found.min = Math.max(found.min ?? 0, count);
     note(found, "length", where);
@@ -454,8 +532,12 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
     atMost(to, where);
     for (const id of SET_IDS) allow(id, id === "digits", where);
   };
-  const alone = (text: string) => {
-    found.symbols = [...new Set(found.symbols + text)].join("");
+  /** The symbols in question. Where they are only examples, they are still the ones that are sure to be accepted. */
+  const alone = (tokens: readonly Token[]) => {
+    const listed = signs(tokens);
+    if (listed === "") return;
+    found.examples = (found.symbols === "" || found.examples) && tokens.every((token) => token.kind !== "G" || token.example);
+    found.symbols = [...new Set(found.symbols + listed)].join("");
   };
 
   // Rules that random characters keep by themselves.
@@ -473,6 +555,14 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
   const letters = (tokens: readonly Token[]) => {
     if (tokens.some((token) => token.kind === "Q")) state.alphanumeric = true;
   };
+  // "Not longer than 16 or shorter than 8": the "not" speaks for both.
+  take(/![M,]*([gl])[M,C]*N[CQ,]*(?:&,*([gl])|([pm]))[M,C]*N[CQ]*(?!r)/, (tokens, match, where) => {
+    const [a, b] = numbers(tokens);
+    const longer = match[1] === "g";
+    if (Math.min(a, b) < 4 || longer === (match[2] === "g" || match[3] === "p")) return false;
+    atMost(longer ? a : b, where);
+    atLeast(longer ? b : a, where);
+  });
   take(/C[C,=M]*N-N(?![ULEADSGTsru])[CQ]*|M*(?:bN[-&]N|N-N(?=[,=M]*[CQ])|N&N(?=[CQ])|(?<=^,?)N-N)(?![ULEADSGTsru])[CQ]*|C[C,=M]*bN[-&]N[CQ]*/, (tokens, _, where) => {
     const [a, b] = numbers(tokens);
     atLeast(Math.min(a, b), where);
@@ -569,7 +659,7 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
 
   // "No special characters except - and _", "any symbol except < and >".
   take(/![M,]*S[,&]*![,CTM]*G/, (tokens, _, where) => {
-    alone(signs(tokens));
+    alone(tokens);
     allow("symbols", true, where);
   });
   take(/(?<=[SC][,v&]*)![,CTMS]*G/, (tokens, _, where) => {
@@ -599,8 +689,7 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
   // What is allowed, and nothing else.
   const permit = (tokens: readonly Token[], where: Span, strict: boolean) => {
     const kinds = rowOf(tokens);
-    const listed = signs(tokens);
-    if (listed) alone(listed);
+    alone(tokens);
     if (/[ULEADQ]/.test(kinds)) {
       const sets = new Set(tokens.flatMap((token) => ALL_OF[token.kind] ?? []));
       for (const id of SET_IDS) if (strict || sets.has(id)) allow(id, sets.has(id), where);
@@ -614,7 +703,7 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
 
   // What has to be in it.
   take(/S[,T&M]*G|G[,&]*S/, (tokens, _, where) => {
-    alone(signs(tokens));
+    alone(tokens);
     need("symbols", 1, where);
     return false;
   });
@@ -623,7 +712,8 @@ function readClause(whole: Token[], found: Found, state: { text: string; alphanu
   take(/(?:[>=Mg]*N[pu]?[&,TC]*|[>=]*)([ULEADSQG])/, (tokens, match, where) => {
     const kind = match[1] as Kind;
     const count = (numbers(tokens)[0] ?? 1) + (/gN/.test(match[0]) ? 1 : 0);
-    if (kind === "G" && !/S/.test(rowOf(clause))) alone(signs(tokens));
+    if (kind === "G" && !/S/.test(rowOf(clause))) alone(tokens);
+    asked(kind);
     if (kind === "Q") state.alphanumeric = true;
     for (const id of LETTERS[kind] ?? []) need(id, Math.max(1, count), where);
   });
@@ -645,13 +735,13 @@ export function readSentences(text: string): Found {
     if (known > best.known) best = { language, known, tokens };
   }
   const found = emptyFound(best.language);
-  const state = { text, alphanumeric: false };
-  for (const clause of clausesOf(tidied(best.tokens, text))) if (clause.length > 0) readClause(clause, found, state);
+  const state: State = { text, alphanumeric: false, named: new Set(), others: [] };
+  for (const clause of clausesOf(verbsInFront(tidied(best.tokens, text)))) if (clause.length > 0) readClause(clause, found, state);
+  closeOff(found, state);
   // "Alphanumeric" leaves no room for symbols, unless the site asks for them elsewhere.
   if (state.alphanumeric && found.need.symbols === 0 && !found.symbols) {
     found.sets.symbols = false;
     if (!found.spans.has("symbols")) found.spans.set("symbols", []);
   }
-  if (found.min !== null && found.max !== null && found.min > found.max) [found.min, found.max] = [found.max, found.min];
   return found;
 }
