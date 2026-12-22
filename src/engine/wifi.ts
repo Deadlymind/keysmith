@@ -15,7 +15,7 @@ export function wifiText({ name, password, hidden }: WifiNetwork): string {
 export type WifiProblem = "no name" | "long name" | "short password" | "long password" | "foreign characters";
 
 /** Why a router or a phone would refuse the network, or undefined. */
-export function wifiProblem({ name, password }: WifiNetwork): WifiProblem | undefined {
+export function wifiProblem({ name, password }: Pick<WifiNetwork, "name" | "password">): WifiProblem | undefined {
   if (name === "") return "no name";
   if (new TextEncoder().encode(name).length > 32) return "long name";
   if (/[^ -~]/.test(password)) return "foreign characters";

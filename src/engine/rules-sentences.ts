@@ -373,7 +373,7 @@ function readClause(clause: Token[], found: Found, state: { alphanumeric: boolea
   });
   take(/(![,M]*)?([><=gl])[C,M]*N([pm]?)(?=[^ULEADSGTsruNpmq-]|$)[CQ]*(?!r)/, (tokens, match, where) => {
     const [count] = numbers(tokens);
-    if (count < 4 || count > 9999 || (match.index > 0 && /s/.test(row.slice(0, match.index)) && !/C/.test(match[0]))) return false;
+    if (count < 4 || count > 9999 || (/s/.test(row.slice(0, match.index ?? 0)) && !/C/.test(match[0]))) return false;
     const flipped: Record<string, string> = { g: "<", l: ">" };
     const sign = match[1] ? (flipped[match[2]] ?? match[2]) : match[2];
     if (sign === ">" || match[3] === "p") atLeast(count, where);
