@@ -40,7 +40,7 @@ const features = [
   { icon: ClipboardX, title: "Clipboard auto-clear", text: "Empty the clipboard 15 seconds to 2 minutes after copying, with a countdown you can cancel." },
   { icon: EyeOff, title: "Show and hide", text: "Mask the password on screen when someone is looking over your shoulder." },
   { icon: Keyboard, title: "Keyboard friendly", text: "Press R for a new password and C to copy. Every control works without a mouse." },
-  { icon: History, title: "Nothing kept", text: "Only your settings are remembered. Session history stays in memory and can be cleared with one click." },
+  { icon: History, title: "No saved passwords", text: "Only your settings are remembered. Session history stays in memory and can be cleared with one click." },
 ];
 
 const steps = [
@@ -56,7 +56,7 @@ const steps = [
   },
   {
     icon: Lock,
-    title: "Rules without shortcuts",
+    title: "How Keysmith applies your rules",
     text: "When you ask for at least one of each set, candidates that miss a set are thrown away and drawn again. Nothing is forced into a fixed position, so no pattern is added.",
   },
 ];
@@ -118,11 +118,10 @@ export default function HomePage() {
               <ShieldCheck className="size-3.5 text-brand-ink" /> Free · No sign-up · Nothing leaves your device
             </div>
             <h1 className="text-4xl leading-[1.04] font-bold tracking-tight text-balance sm:text-5xl lg:text-6xl">
-              Passwords cut to order, <span className="text-brand-ink">never copied.</span>
+              Create strong passwords <span className="text-brand-ink">right in your browser.</span>
             </h1>
             <p className="max-w-xl text-lg text-pretty text-muted-foreground">
-              Keysmith makes random passwords, passphrases and PINs right in your browser, and shows exactly how strong each one is: bits of entropy and how
-              long it would take to crack.
+              Generate random passwords, passphrases and PINs in your browser. Keysmith shows you the entropy in bits and estimates how long each result would take to guess.
             </p>
             <div className="flex flex-wrap items-center gap-3">
               <Button asChild size="lg" className={brandButton}>
@@ -156,10 +155,9 @@ export default function HomePage() {
       <section className="border-y bg-muted/30">
         <div className="mx-auto grid max-w-6xl gap-10 px-4 py-16 sm:px-6 lg:grid-cols-[1fr_1.5fr] lg:items-center">
           <div>
-            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Strength you can measure</h2>
+            <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">Measure your password’s strength</h2>
             <p className="mt-3 text-muted-foreground">
-              A password is as strong as the number of equally likely possibilities behind it. Keysmith calculates that number from your settings and turns it
-              into time: how long an attacker would need, on average, to find it.
+              The more equally likely passwords your settings allow, the harder it is to guess yours. Keysmith uses that number to estimate how long it would take to find the right password on average.
             </p>
             <p className="mt-3 text-sm text-muted-foreground">
               Slow hash: 10,000 guesses a second against bcrypt, scrypt or Argon2. Fast hash: 100 billion guesses a second against MD5, SHA-1 or NTLM. Both

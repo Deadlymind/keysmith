@@ -37,7 +37,7 @@ function LengthControl({
   onChange,
 }: {
   label: string;
-  unit: string;
+  unit: "characters" | "digits" | "words";
   value: number;
   min: number;
   max: number;
@@ -79,7 +79,9 @@ function LengthControl({
             className="h-8 w-20 text-right font-mono tabular"
             aria-describedby={`${id}-range`}
           />
-          <span className="min-w-16 text-sm text-muted-foreground">{unit}</span>
+          <span translate="no" className="min-w-16 text-sm text-muted-foreground">
+            {plural(value, unit.slice(0, -1), unit)}
+          </span>
         </div>
       </div>
       <Slider
@@ -356,7 +358,7 @@ function PinSettings({ settings, update }: { settings: Settings; update: Update 
       <div className="divide-y">
         <SwitchRow
           label="Avoid obvious PINs"
-          hint={<>Skips one repeated digit (<Mono>0000</Mono>) and straight runs (<Mono>1234</Mono>, <Mono>9876</Mono>).</>}
+          hint="Skips PINs with one repeated digit (0000) or a sequence (1234, 9876)."
           checked={o.avoidObvious}
           onChange={(avoidObvious) => set({ avoidObvious })}
         />

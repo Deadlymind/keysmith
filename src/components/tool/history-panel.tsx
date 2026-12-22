@@ -6,7 +6,7 @@ import { useMemo } from "react";
 import { Copy, History, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { MODES, type Mode } from "@/lib/keysmith/generate";
-import { formatBits } from "@/lib/keysmith/strength";
+import { bitUnit, formatBits } from "@/lib/keysmith/strength";
 import { SecretText } from "./secret-text";
 
 export interface HistoryItem {
@@ -62,7 +62,7 @@ export function HistoryPanel({
               <div className="min-w-0 flex-1">
                 <SecretText value={item.value} reveal={reveal} className="text-sm" />
                 <div translate="no" className="text-xs text-muted-foreground tabular">
-                  {clock.format(item.time)} · {t(MODES.find((m) => m.id === item.mode)?.label ?? "")} · {formatBits(item.bits, lang)} {t("bits")}
+                  {clock.format(item.time)} · {t(MODES.find((m) => m.id === item.mode)?.label ?? "")} · {formatBits(item.bits, lang)} {bitUnit(item.bits, lang)}
                 </div>
               </div>
               <Button variant="ghost" size="icon-sm" aria-label="Copy this password" onClick={() => onCopy(item.value)}>

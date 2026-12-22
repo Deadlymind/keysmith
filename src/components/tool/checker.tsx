@@ -8,7 +8,7 @@ import { AlertTriangle, Eye, EyeOff, Lightbulb, ShieldCheck, WifiOff, X } from "
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { MAX_ANALYSED_LENGTH, analyzePassword, type Segment, type SegmentKind } from "@/lib/keysmith/analyze";
-import { formatBits } from "@/lib/keysmith/strength";
+import { bitUnit, formatBits } from "@/lib/keysmith/strength";
 import { cn } from "@/lib/utils";
 import { SecretText } from "./secret-text";
 import { StrengthPanel } from "./strength-panel";
@@ -61,7 +61,7 @@ export function Checker() {
           <p className="font-semibold">Checked on your device. Nothing is sent anywhere.</p>
           <p className="mt-1 text-muted-foreground">
             What you type here stays in this tab&apos;s memory while you look at it. It is not uploaded, not saved to storage, not logged and not compared
-            against any online service. Switching tabs or closing the page discards it.
+            against any online service. Returning to the generator or closing the page clears your input.
           </p>
           <p className="mt-1.5 flex items-center gap-1.5 text-muted-foreground">
             <WifiOff className="size-3.5" /> You can disconnect from the internet first: the checker works offline.
@@ -138,7 +138,7 @@ export function Checker() {
                 What a guessing program would see
               </h2>
               <p translate="no" className="mt-1 text-sm text-muted-foreground">
-                {t("{length}, split into the cheapest pieces to guess.", { length: characterCount(analysis.length) })}
+                {t("{length}, grouped into patterns a guessing program might try first.", { length: characterCount(analysis.length) })}
               </p>
               <ul className="mt-3 space-y-2" data-testid="checker-segments">
                 {analysis.segments.map((segment) => (
@@ -160,8 +160,8 @@ export function Checker() {
                         </div>
                       )}
                     </div>
-                    <span className="shrink-0 text-sm tabular">
-                      {formatBits(segment.bits, lang)} <span className="text-muted-foreground">bits</span>
+                    <span translate="no" className="shrink-0 text-sm tabular">
+                      {formatBits(segment.bits, lang)} <span className="text-muted-foreground">{bitUnit(segment.bits, lang)}</span>
                     </span>
                   </li>
                 ))}

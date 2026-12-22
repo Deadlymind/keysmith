@@ -216,7 +216,12 @@ export function planPassword(options: PasswordOptions, lang = locale()): Plan {
     noRepeats,
   );
   const separator = lang === "ar" || lang === "ur" ? "، " : lang === "ja" || lang === "zh" ? "、" : ", ";
-  const groups = sets.map((s) => lang === "en" ? `${s.chars.length} ${s.label}` : `${t(s.label)} (${s.chars.length})`);
+  const groups = sets.map((s) => {
+    if (lang === "en") return `${s.chars.length} ${s.chars.length === 1 ? s.label.slice(0, -1) : s.label}`;
+    // In this list "Digits" names a category, not the unit after a length input.
+    const name = s.id === "digits" ? t("Digits") : t(s.label);
+    return `${name} (${s.chars.length})`;
+  });
   const explain = [
     t("{length} characters from a pool of {pool} ({sets})", { length, pool: pool.length, sets: groups.join(separator) }),
   ];

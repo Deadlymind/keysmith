@@ -11,7 +11,7 @@ import { SecretText } from "@/components/tool/secret-text";
 import { useClientReady } from "@/components/tool/use-client-ready";
 import { planPassphrase, planPassword, DEFAULT_SYMBOLS, type Plan } from "@/lib/keysmith/generate";
 import { cryptoRng } from "@/lib/keysmith/random";
-import { formatBits, rateBits } from "@/lib/keysmith/strength";
+import { bitUnit, formatBits, rateBits } from "@/lib/keysmith/strength";
 
 const SAMPLES: { id: string; label: string; plan: Plan }[] = [
   {
@@ -52,7 +52,7 @@ function Live() {
             <span translate="no">{t(sample.label)}</span>
             {sample.plan.ok && (
               <span translate="no" className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-medium text-emerald-800 tabular dark:text-emerald-200">
-                {formatBits(sample.plan.bits, lang)} {t("bits")} · {t(rateBits(sample.plan.bits).label)}
+                {formatBits(sample.plan.bits, lang)} {bitUnit(sample.plan.bits, lang)} · {t(rateBits(sample.plan.bits).label)}
               </span>
             )}
           </div>

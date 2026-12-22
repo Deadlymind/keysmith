@@ -174,3 +174,16 @@ export function formatBits(bits: number, lang = locale()): string {
   if (bits >= 100) return Math.round(bits).toLocaleString(lang);
   return Number(bits.toFixed(1)).toLocaleString(lang, { minimumFractionDigits: 1 });
 }
+
+const bitUnits = new Map<string, Intl.NumberFormat>();
+
+/** Match the unit to the displayed number, including fractional and Slavic plural forms. */
+export function bitUnit(bits: number, lang = locale()): string {
+  let formatter = bitUnits.get(lang);
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(lang, { style: "unit", unit: "bit", unitDisplay: "long" });
+    bitUnits.set(lang, formatter);
+  }
+  const rounded = bits >= 100 ? Math.round(bits) : Number(bits.toFixed(1));
+  return formatter.formatToParts(rounded).find((part) => part.type === "unit")?.value ?? t("bits");
+}

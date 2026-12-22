@@ -1,6 +1,6 @@
 "use client";
 
-import { rtl } from "@/i18n";
+import { rtl, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { KeyRound, ShieldCheck, ShieldQuestion } from "lucide-react";
@@ -29,15 +29,16 @@ export function Workspace() {
   const router = useRouter();
   const pathname = usePathname();
   const tab = params.get("tab") === "check" ? "check" : "generate";
+  const [before, after] = t("Keysmith uses {api} in your browser. Your passwords are never sent or saved.").split("{api}");
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div>
           <h1 className="text-3xl font-bold tracking-tight">{tab === "check" ? "Check a password" : "Password generator"}</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            <ShieldCheck className="mr-1.5 inline size-4 align-[-3px] text-brand-ink" />
-            Runs in your browser with <code className="font-mono text-[13px]">crypto.getRandomValues</code>. Nothing is sent or stored.
+          <p translate="no" className="mt-1.5 text-sm text-muted-foreground">
+            <ShieldCheck className="me-1.5 inline size-4 align-[-3px] text-brand-ink" />
+            {before}<code dir="ltr" className="font-mono text-[13px]">crypto.getRandomValues</code>{after}
           </p>
         </div>
       </div>

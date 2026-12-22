@@ -26,7 +26,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "The password checker",
     body: [
-      "Anything you type into \"Check a password\" is analysed by code in the page. It is not sent over the network, not stored, not logged and not compared against any online service or breach database. Leaving the tab or closing the page discards it.",
+      "Anything you type into \"Check a password\" is analysed by code in the page. It is not sent over the network, not stored, not logged and not compared against any online service or breach database. Returning to the generator or closing the page clears your input.",
       "The field is set up so that browsers do not offer to save, autofill, spell-check or translate what you type.",
     ],
   },
@@ -46,7 +46,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Clipboard",
     body: [
-      "Keysmith writes to the clipboard only when you press a copy button. If clipboard auto-clear is on, it empties the clipboard after the time you chose. It reads the clipboard only to avoid erasing something else you copied in the meantime, and only if your browser already permits reading without asking; it never asks for that permission.",
+      "Keysmith copies a password or list to the clipboard only when you ask it to. If clipboard auto-clear is on, it empties the clipboard after the time you chose. It reads the clipboard only to avoid erasing something else you copied in the meantime, and only if your browser already permits reading without asking. Keysmith never asks for that permission.",
       "Clipboard history features of your operating system or other apps may keep their own copy of what you copy. A web page cannot remove those.",
     ],
   },
@@ -73,7 +73,7 @@ export default function PrivacyPage() {
     <div className="mx-auto max-w-3xl px-4 py-16 sm:px-6 sm:py-24">
       <p className="text-sm font-medium text-brand-ink">Privacy</p>
       <h1 className="mt-2 text-4xl font-bold tracking-tight">Privacy policy</h1>
-      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 21, 2026</p>
+      <p className="mt-3 text-sm text-muted-foreground">Last updated: December 22, 2026</p>
       <div className="mt-8 flex items-start gap-3 rounded-2xl border border-brand/40 bg-brand-soft/60 p-5">
         <ShieldCheck className="mt-0.5 size-5 shrink-0 text-brand-ink" />
         <p className="text-[15px]">

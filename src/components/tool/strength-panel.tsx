@@ -1,7 +1,7 @@
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { Clock, Info } from "lucide-react";
-import { crackEstimates, formatBits, rateBits, LOG10_AGE_OF_UNIVERSE_SECONDS, type RatingId } from "@/lib/keysmith/strength";
+import { bitUnit, crackEstimates, formatBits, rateBits, LOG10_AGE_OF_UNIVERSE_SECONDS, type RatingId } from "@/lib/keysmith/strength";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<RatingId, { text: string; bar: string; chip: string }> = {
@@ -59,7 +59,7 @@ export function StrengthPanel({
               {kind === "estimate" && bits > 0 ? "≈ " : ""}
               {formatBits(bits, lang)}
             </span>
-            <span className="text-sm text-muted-foreground">bits</span>
+            <span translate="no" className="text-sm text-muted-foreground">{bitUnit(bits, lang)}</span>
           </div>
         </div>
         <div className="min-w-44 flex-1 sm:max-w-64">

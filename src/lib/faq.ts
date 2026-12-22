@@ -37,7 +37,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How does the password checker estimate strength?",
-    a: "It looks for the patterns that guessing programs try first: very common passwords, dictionary words and names (including capitalised, reversed and letters swapped for look-alike digits), keyboard runs such as qwerty, sequences such as abc or 1234, repeats and dates. It then prices the cheapest way to guess the whole password. The result is an estimate: the built-in dictionaries are small, and it cannot know whether a password has already appeared in a data breach.",
+    a: "The checker looks for common passwords, dictionary words and names, including variations with capitals, reversed letters or similar-looking digits. It also recognises neighbouring keys like qwerty, sequences like abc or 1234, repeated text and dates. It uses these patterns to estimate how many guesses the password might take. The built-in dictionaries are small, and the checker cannot tell whether your password has appeared in a data breach.",
   },
   {
     q: "What does \"at least one of each selected set\" do to the strength?",
