@@ -17,7 +17,8 @@ export function SiteHeader() {
             <Link
               key={l.href}
               href={l.href}
-              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              // French fills the row once the design button shows its words.
+              className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground min-[1240px]:[html[lang=fr]_&]:px-2"
             >
               {l.label}
             </Link>
