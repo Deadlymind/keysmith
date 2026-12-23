@@ -267,7 +267,7 @@
   color: var(--steel);
   font-size: 0.8125rem;
   line-height: 1.15;
-  hyphens: auto;
+  hyphens: manual;
   overflow-wrap: break-word;
 }
 .hang-tick[data-now] {
