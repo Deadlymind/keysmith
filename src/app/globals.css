@@ -650,6 +650,15 @@ sup {
     column-gap: 22px;
   }
 }
+/* Longer names: one line where it is possible, and otherwise two that belong together. */
+@media (min-width: 861px) and (max-width: 1080px) {
+  html:not([lang="en"]) .top .top-pages {
+    gap: 0 14px;
+  }
+  html:not([lang="en"]) .top .top-pages a {
+    font-size: 15px;
+  }
+}
 .top .ld-lang {
   height: 40px;
   border-radius: 4px;
@@ -713,7 +722,8 @@ sup {
 }
 .bottom > div {
   display: grid;
-  grid-template-columns: 1fr auto;
+  /* The promise keeps its width; the links beside it wrap. */
+  grid-template-columns: minmax(min(100%, 280px), 1fr) minmax(0, auto);
   gap: 20px 48px;
   align-items: end;
   padding-block: 56px 40px;
