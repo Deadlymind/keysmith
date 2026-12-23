@@ -196,3 +196,10 @@ html:not([lang="en"]) [data-slot="select-trigger"] [data-slot="select-value"] {
   overflow-wrap: anywhere;
   -webkit-line-clamp: unset;
 }
+
+/* The Dutch word for the generator has nineteen letters. It stays whole in the headlines of the smallest phones. */
+@media (max-width: 345px) {
+  html[lang="nl"] :is(h1, h2).text-3xl {
+    font-size: 1.7rem;
+  }
+}
