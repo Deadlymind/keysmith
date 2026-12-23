@@ -641,6 +641,15 @@ sup {
   gap: 4px;
   margin-inline-start: auto;
 }
+/* The button that changes the design takes its 42 px from these gaps, so the links need no second line sooner than without it. */
+@media (min-width: 861px) and (max-width: 1399px) {
+  .top:has(> .top-tools > .ld-design) {
+    column-gap: 24px;
+  }
+  .top:has(> .top-tools > .ld-design) .top-pages {
+    column-gap: 22px;
+  }
+}
 .top .ld-lang {
   height: 40px;
   border-radius: 4px;
