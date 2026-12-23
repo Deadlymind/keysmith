@@ -16,14 +16,14 @@ It is one of the free [Loadout](https://deadlymind.com/en/loadout) apps.
 - **Real dice.** Roll five times for every word and Keysmith looks it up, for those who would rather not trust a browser with it.
 - **Strength you can check.** The exact number of possible results, a rating in plain words, and the average time that three named kinds of attacker need. "How this is calculated" shows the working.
 - **A check for your own password.** It looks for common passwords, words, names, phrases, dates, keyboard runs and repeats, and cuts the key accordingly: what a guessing program knows already hardly leaves a mark.
-- **Ways to hand it over.** The spelling alphabet with large print, a Wi-Fi card with a QR code, up to 500 at once as text or CSV, and a clipboard that empties itself.
+- **Ways to hand it over.** The spelling alphabet with large print, a Wi-Fi card with a QR code, up to 500 at once as text or CSV, and a clipboard that is emptied after a time, as far as browsers let a page do that.
 - **Undo.** Every key can be brought back, together with its settings.
 
 Twenty languages, light and dark, on phones too, and without a connection.
 
 ## Privacy
 
-Secrets live in the memory of the tab and nowhere else. Only settings are stored, and the privacy page says which ones and clears them. The text of a website's rules, the name of a Wi-Fi network and everything typed into the check are gone with it.
+Secrets live in the memory of the tab and nowhere else. So do the text of a website's rules, the name of a Wi-Fi network and everything typed into the check: they are gone with the tab. Only settings are stored, and the privacy page says which ones and clears them. The one cookie there is remembers the design if you change it.
 
 Reading aloud only uses voices that work on the device. Browsers also offer voices that send the text to a server, and those are left out.
 
@@ -44,6 +44,12 @@ A static [Next.js](https://nextjs.org) site in strict TypeScript, without any li
 
 The attacker knows that you used Keysmith and with which settings. The times are averages: half of all possibilities, divided by 100 guesses an hour (a login form with a limit), 10,000 a second (a stolen database with a slow hash) or 100 billion a second (a fast hash). The figures of the check are an estimate: letters that read like a word cost what a word costs in a dictionary of four million, and only what is left counts as random. It cannot tell whether a password has appeared in a data breach.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/keysmith/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
+Both share the storage of the address. Settings of the classic design are read here and never written: see [`remembered.ts`](src/bench/remembered.ts). A secret never goes from one design to the other, and `e2e/classic.spec.ts` checks that.
+
 ## Development
 
 Needs Node.js 26.
@@ -55,7 +61,7 @@ npm run check    # lint, types, unit tests and a production build
 npm run e2e      # browser tests against the built site
 ```
 
-`npm run build` writes the site to `out/`. A push to `main` checks it and publishes it.
+`npm run build` writes the site to `out/`.
 
 To host it yourself, set the address first: `NEXT_PUBLIC_SITE_URL=https://example.com npm run build`. Serve `out/` over HTTPS, because browsers only offer their cryptography and the clipboard there.
 

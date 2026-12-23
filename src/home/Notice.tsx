@@ -12,6 +12,7 @@ import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { cutOf } from "@/bench/cut";
 import { MarkedText } from "@/bench/MarkedText";
+import { loadSettings } from "@/bench/remembered";
 import { lengthOf, Secret } from "@/bench/Secret";
 import { Understood } from "@/bench/Understood";
 import { useAlive } from "@/bench/useAlive";
