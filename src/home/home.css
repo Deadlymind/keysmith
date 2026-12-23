@@ -462,3 +462,16 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* "Копировать" stays one word beside its symbol. */
+html:not([lang="en"]) .desk-tools .btn {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  html:not([lang="en"]) .desk-tools .btn {
+    padding-inline: 12px;
+    font-size: 15.5px;
+  }
+}

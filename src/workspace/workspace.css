@@ -1034,3 +1034,72 @@ body:has(:not([hidden]) > .dock) .bottom {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* Long names have the whole width of their plate, and the number stands beside the sample: "Großbuchstaben". */
+html:not([lang="en"]) .plate {
+  grid-template-columns: auto minmax(0, 1fr);
+  padding-inline: 12px;
+}
+html:not([lang="en"]) .plate-sample {
+  grid-column: 1;
+}
+html:not([lang="en"]) .plate-size {
+  grid-column: 2;
+  grid-row: 1;
+  align-self: start;
+  justify-self: end;
+}
+html:not([lang="en"]) .plate-name {
+  grid-column: 1 / -1;
+  font-size: 15px;
+  letter-spacing: -0.01em;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+html:not([lang="en"]) .drawer-fronts span {
+  padding-inline: 8px;
+  font-size: 15.5px;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+html:not([lang="en"]) .dock .tag {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
+/* On a tablet "Ausgezeichnet" needs the room of the word beside the symbol for saving. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  html:not([lang="en"]) .dock-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+/* The word for the strength stands free between the buttons: "Ausgezeichnet", "Отличный". */
+@media (min-width: 761px) and (max-width: 940px) {
+  html:not([lang="en"]) .dock-bar {
+    gap: 2px;
+  }
+  html:not([lang="en"]) .dock .dock-new {
+    gap: 6px;
+    padding-inline: 10px;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+  }
+  html:not([lang="en"]) .dock .tag {
+    gap: 7px;
+    padding-inline-end: 14px;
+    font-size: 18px;
+  }
+  html:not([lang="en"]) .dock .dock-button:not(.dock-new) {
+    padding-inline: 8px;
+  }
+  html:not([lang="en"]) .dock-middle {
+    padding-inline: 6px;
+  }
+  html:not([lang="en"]) .dock-strength strong {
+    font-size: 1rem;
+  }
+}
