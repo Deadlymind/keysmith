@@ -421,8 +421,9 @@
     flex: 1 1 auto;
     padding-inline: 12px;
   }
+  /* Where long words push the eye into the second row, it shares that row and does not stand alone. */
   .desk-tools .tag {
-    flex: 1 0 100%;
+    flex: 1 1 14rem;
     margin: 0;
   }
   .lock-body {
