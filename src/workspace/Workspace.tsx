@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { type MouseEvent, Suspense, useEffect } from "react";
-import { titles } from "@/app/meta";
 import { MODES, type Mode } from "@/engine/settings";
 import { useLocale } from "@/use-locale";
 import { Rack } from "@/bench/Rack";
@@ -16,6 +15,7 @@ import { asked } from "./asked";
 import { Checker } from "./Checker";
 import { Generator } from "./Generator";
 import { Pledge } from "./Pledge";
+import { useCheckTitle } from "./useCheckTitle";
 import "./workspace.css";
 
 function Room({ alive, checking, make }: { alive: boolean; checking: boolean; make: string | null }) {
@@ -33,14 +33,7 @@ function Room({ alive, checking, make }: { alive: boolean; checking: boolean; ma
     window.history.replaceState(null, "", address);
   }, [make]);
 
-  useEffect(() => {
-    if (!checking) return;
-    document.title = titles.check;
-    return () => {
-      // The next page brings a title of its own.
-      if (window.location.pathname.startsWith("/generator")) document.title = titles.generator;
-    };
-  }, [checking]);
+  useCheckTitle(checking);
 
   const go = (tab: "check" | null) => {
     const query = new URLSearchParams();

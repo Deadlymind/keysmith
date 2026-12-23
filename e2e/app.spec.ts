@@ -465,11 +465,17 @@ test("clears the clipboard after a copy by hand too, but not what came after it"
 /** Keysmith in a browser like Firefox and Safari: no such permission to ask about, and nothing is written without a click. */
 async function clearsWithNextClick(page: Page, press: (part: Locator) => Promise<void>) {
   await page.addInitScript(() => {
+    // Not navigator.userActivation: every look of this test at the page counts as a click there.
+    let last = Number.NEGATIVE_INFINITY;
+    for (const name of ["mousedown", "mouseup", "click", "touchend", "keydown"]) {
+      window.addEventListener(name, (event) => (last = event.isTrusted ? performance.now() : last), true);
+    }
+    const clicked = () => performance.now() - last < 1000;
     navigator.permissions.query = () => Promise.reject(new TypeError("no such permission"));
     const write = navigator.clipboard.writeText.bind(navigator.clipboard);
-    navigator.clipboard.writeText = (text) => (navigator.userActivation.isActive ? write(text) : Promise.reject(new DOMException("no click", "NotAllowedError")));
+    navigator.clipboard.writeText = (text) => (clicked() ? write(text) : Promise.reject(new DOMException("no click", "NotAllowedError")));
     const command = document.execCommand.bind(document);
-    document.execCommand = (name) => navigator.userActivation.isActive && command(name);
+    document.execCommand = (name) => clicked() && command(name);
   });
   await open(page);
   await page.getByLabel("Clear clipboard after copying").selectOption({ label: "15 seconds" });
@@ -585,7 +591,15 @@ test("gives the check a title of its own, however people get there", async ({ pa
   await expect(page).toHaveURL(/\/faq\/$/);
   await expect(page).not.toHaveTitle(/Check a password|PIN generator/);
   await page.goto("/generator/?tab=check");
+  await settle(page, 500);
   await expect(page).toHaveTitle(check);
+  // The same in another language, where the title of the file is translated first.
+  await page.goto("/generator/?lang=fr");
+  await expect(page).toHaveTitle(/^Générateur/);
+  await page.goto("/generator/?tab=check&lang=fr");
+  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await settle(page, 500);
+  await expect(page).toHaveTitle(/^(Vérifier un mot de passe|Check a password) · Keysmith$/);
 });
 
 test("works by keyboard from the home page to the generator", async ({ page }) => {
