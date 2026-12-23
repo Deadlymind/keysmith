@@ -7,7 +7,7 @@ import { type PasswordOptions, planPassword } from "@/engine/password";
 import { type ReadyPlan, textOf } from "@/engine/plan";
 import { cryptoRng } from "@/engine/random";
 import { follow, followedFrom, MAX_RULES, readRules } from "@/engine/rules";
-import { DEFAULT_SETTINGS, loadSettings } from "@/engine/settings";
+import { DEFAULT_SETTINGS } from "@/engine/settings";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { cutOf } from "@/bench/cut";

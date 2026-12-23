@@ -1,6 +1,6 @@
 "use client";
 
-import { type Segment, type SegmentKind } from "@/engine/analyze";
+import type { Segment, SegmentKind } from "@/engine/analyze";
 import { bitUnit, formatBits } from "@/engine/strength";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
@@ -8,6 +8,7 @@ import { Secret } from "./Secret";
 
 const KINDS: Record<SegmentKind, string> = {
   dictionary: "Word",
+  wordlike: "Like a word",
   sequence: "Sequence",
   keyboard: "Keyboard run",
   repeat: "Repeat",

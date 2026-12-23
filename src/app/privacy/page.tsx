@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { DesignNote } from "@/design/DesignSwitch";
 import { metaOf } from "../meta";
 import { ClearSaved } from "./ClearSaved";
 import "../reading.css";
@@ -39,18 +40,22 @@ export default function PrivacyPage() {
           Anything you type into &quot;Check a password&quot; is analysed by code in the page. It is not sent over the network, not stored, not logged and not compared against any online service or breach database. Returning to the generator or closing the page clears your input.
         </p>
         <p>The field is set up so that browsers do not offer to save, autofill, spell-check or translate what you type.</p>
-        <p>The rules of a website that you paste and the name of your Wi-Fi network are forgotten as soon as you leave the page.</p>
+        <p>The rules of a website that you paste and the name of your Wi-Fi network stay in the tab&apos;s memory. They are gone when you reload or close the page.</p>
       </Part>
       <Part title="What this browser saves">
         <p>
-          Your language, the theme and your generator settings, so that you find them as you left them: mode, length, character sets, the limits read from a website&apos;s rules, your pattern, the prefix of a token, the names in a .env file and the comment of an SSH key. These settings contain no passwords and are not sent anywhere. Other people who use this browser profile can see them.
+          Your language, the theme and your generator settings, so that you find them as you left them: mode, length, character sets, the limits read from a website&apos;s rules, your pattern, the prefix of a token, the names in a .env file and the comment of an SSH key. No password is among them, unless you write one into a pattern or a comment yourself. They are not sent anywhere, but other people who use this browser profile can see them.
         </p>
         <p>A copy of this site is kept as well, so that it opens without a connection. Your browser removes both when you clear the data of this site.</p>
+        <DesignNote />
         <ClearSaved />
       </Part>
       <Part title="Clipboard">
         <p>
-          Keysmith copies a password or list to the clipboard only when you ask it to. If clipboard auto-clear is on, it empties the clipboard after the time you chose. It reads the clipboard only to avoid erasing something else you copied in the meantime, and only if your browser already permits reading without asking. Keysmith never asks for that permission.
+          Keysmith copies a password or list to the clipboard only when you ask it to. If you want, it empties the clipboard after the time you chose. A web page can only do that while you look at it, so it happens then or as soon as you are back on the tab, and some browsers wait for a click. If you close the tab before, the password stays in the clipboard.
+        </p>
+        <p>
+          Whatever is in the clipboard at that moment is erased. Keysmith looks whether you have copied something else in the meantime only if your browser already permits reading without asking. It never asks for that permission.
         </p>
         <p>Clipboard history features of your operating system or other apps may keep their own copy of what you copy. A web page cannot remove those.</p>
       </Part>
@@ -64,7 +69,7 @@ export default function PrivacyPage() {
       </Part>
       <Part title="Changes to this policy">
         <p>If this policy changes, the updated version will be published on this page with a new revision date.</p>
-        <p>Last updated: 22 December 2026</p>
+        <p>Last updated: 23 December 2026</p>
       </Part>
     </div>
   );

@@ -3,6 +3,7 @@
 import { useSyncExternalStore } from "react";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
+import { loadSettings } from "./remembered";
 
 /**
  * Copying, plus the optional "clear the clipboard after N seconds" timer.
@@ -17,10 +18,11 @@ export interface PendingClear {
   at: number;
   /** Seconds left, rounded up. */
   remaining: number;
+  /** This browser only lets a page touch the clipboard in response to a click or key press, as Firefox and Safari do. */
+  byClick: boolean;
   /**
    * Set when the time is up but the browser would not allow the write yet:
-   * "focus" when this tab is in the background, "gesture" when the browser only lets a page
-   * touch the clipboard in response to a click or key press (Firefox and Safari).
+   * "focus" when this tab is in the background, "gesture" when it waits for a click or key press.
    */
   waiting: null | "focus" | "gesture";
 }
@@ -40,11 +42,13 @@ function emit(next: PendingClear | null) {
 
 const onFocus = () => void clearNow(false);
 
-/** Any click or key press in the page carries the permission the browser asked for. */
+/** What carries the permission a browser asks for. On a touch screen that is lifting the finger, not putting it down. */
+const GESTURES = ["click", "touchend", "keydown"] as const;
 const onGesture = (event: Event) => {
   // The countdown bar has its own buttons; "Keep it" must not trigger the clear it cancels.
   if (event.target instanceof Element && event.target.closest("[data-clipboard-bar]")) return;
-  void clearNow(true);
+  // Some keys count and some do not, and a finger may have moved the page. A click always counts.
+  void clearNow(event.type === "click");
 };
 
 function stopTimers() {
@@ -53,15 +57,21 @@ function stopTimers() {
   timeout = null;
   ticker = null;
   window.removeEventListener("focus", onFocus);
-  window.removeEventListener("pointerdown", onGesture, true);
-  window.removeEventListener("keydown", onGesture, true);
+}
+
+function stopWaiting() {
+  for (const name of GESTURES) window.removeEventListener(name, onGesture, true);
 }
 
 function finish() {
   stopTimers();
+  stopWaiting();
   copiedValue = null;
   emit(null);
 }
+
+/** True while a page has to copy with the old command, which looks like somebody copying by hand. */
+let writing = false;
 
 async function writeToClipboard(text: string): Promise<boolean> {
   try {
@@ -79,16 +89,31 @@ async function writeToClipboard(text: string): Promise<boolean> {
     document.body.appendChild(area);
     area.select();
     let ok = false;
+    writing = true;
     try {
       ok = document.execCommand("copy");
     } catch {
       ok = false;
     }
+    writing = false;
     area.remove();
     if (focused instanceof HTMLElement) focused.focus({ preventScroll: true });
     return ok;
   }
 }
+
+/** Chrome and its relatives let the page in front write at any time, and say so. The others know no such permission. */
+async function needsClick(): Promise<boolean> {
+  try {
+    const { state } = await navigator.permissions.query({ name: "clipboard-write" as PermissionName });
+    return state !== "granted";
+  } catch {
+    return true;
+  }
+}
+
+/** Line breaks come back in the way of the operating system. */
+const bare = (text: string) => text.replace(/\s+/g, "");
 
 /** True when the clipboard is known to hold something other than what Keysmith copied. */
 async function clipboardWasReplaced(expected: string): Promise<boolean> {
@@ -96,20 +121,21 @@ async function clipboardWasReplaced(expected: string): Promise<boolean> {
     // Only look when the browser already allows it. Asking would show a permission prompt.
     const status = await navigator.permissions.query({ name: "clipboard-read" as PermissionName });
     if (status.state !== "granted") return false;
-    return (await navigator.clipboard.readText()) !== expected;
+    return bare(await navigator.clipboard.readText()) !== bare(expected);
   } catch {
     return false;
   }
 }
 
 /**
- * Clears the clipboard and ends the countdown. `fromGesture` says the call comes straight from a
- * click or key press, which is the moment every browser allows a clipboard write.
+ * Clears the clipboard and ends the countdown. `fromClick` says that the call comes straight from a
+ * click, the moment when every browser lets a page write. If it is refused then, it always will be.
  */
-export async function clearNow(fromGesture = true): Promise<void> {
+export async function clearNow(fromClick = true): Promise<void> {
   const expected = copiedValue;
   if (expected === null) return;
   const mine = copies;
+  const isOver = () => mine !== copies || copiedValue === null;
   stopTimers();
   if (!document.hasFocus()) {
     // Browsers only let the focused tab write to the clipboard. Finish the job when the user returns.
@@ -117,23 +143,23 @@ export async function clearNow(fromGesture = true): Promise<void> {
     if (pending) emit({ ...pending, remaining: 0, waiting: "focus" });
     return;
   }
-  const replaced = await clipboardWasReplaced(expected);
-  if (mine !== copies) return;
+  // A browser that wants a click wants the clipboard to be written within it, not after a look at something else.
+  const replaced = pending?.byClick ? false : await clipboardWasReplaced(expected);
+  if (isOver()) return;
   if (replaced) {
     finish(); // the user copied something else since: leave it alone
     return;
   }
   const cleared = (await writeToClipboard("")) || (await writeToClipboard(" "));
-  if (mine !== copies) return;
+  if (isOver()) return;
   if (cleared) {
     finish();
     toast.info(t("Clipboard cleared"), { id: "copied" });
     return;
   }
-  if (!fromGesture) {
+  if (!fromClick) {
     // Refused because nothing was clicked. The next click or key press in this tab will do it.
-    window.addEventListener("pointerdown", onGesture, true);
-    window.addEventListener("keydown", onGesture, true);
+    for (const name of GESTURES) window.addEventListener(name, onGesture, true);
     if (pending) emit({ ...pending, remaining: 0, waiting: "gesture" });
     return;
   }
@@ -143,7 +169,46 @@ export async function clearNow(fromGesture = true): Promise<void> {
 
 /** Stops the countdown and leaves the clipboard as it is. */
 export function cancelClear(): void {
+  copies += 1;
   finish();
+}
+
+/** A secret has just been put into the clipboard. */
+async function countDown(text: string, seconds: number): Promise<void> {
+  copies += 1;
+  stopTimers();
+  stopWaiting();
+  copiedValue = seconds > 0 ? text : null;
+  if (copiedValue === null) return emit(null);
+  const mine = copies;
+  const at = Date.now() + seconds * 1000;
+  timeout = setTimeout(() => void clearNow(false), seconds * 1000);
+  ticker = setInterval(() => {
+    if (pending) emit({ ...pending, remaining: Math.max(0, Math.ceil((pending.at - Date.now()) / 1000)) });
+  }, 500);
+  const byClick = await needsClick();
+  if (mine === copies) emit({ at, remaining: seconds, byClick, waiting: null });
+}
+
+/**
+ * Somebody copies by hand, with the keyboard or a menu. A secret starts the same countdown as the
+ * button. Anything else has taken its place in the clipboard, so there is nothing left to clear.
+ */
+function onCopy(event: ClipboardEvent): void {
+  if (writing) return;
+  const field = event.target instanceof HTMLTextAreaElement || event.target instanceof HTMLInputElement ? event.target : null;
+  const chosen = window.getSelection();
+  const text = event.clipboardData?.getData("text/plain") || (field ? field.value.slice(field.selectionStart ?? 0, field.selectionEnd ?? 0) : String(chosen));
+  if (text.trim() === "") return;
+  const secret = field ? field.closest("[data-secret]") !== null : [...document.querySelectorAll("[data-secret]")].some((part) => chosen?.containsNode(part, true));
+  if (secret) void countDown(text, loadSettings().clipboardClearSeconds);
+  else cancelClear();
+}
+
+/** As long as the page has a place for the countdown. */
+export function watchCopies(): () => void {
+  document.addEventListener("copy", onCopy);
+  return () => document.removeEventListener("copy", onCopy);
 }
 
 /**
@@ -156,22 +221,8 @@ export async function copySecret(text: string, clearAfterSeconds: number, messag
     toast.error(t("Could not copy. Select the text and copy it manually."), { id: "copied" });
     return false;
   }
-  copies += 1;
-  stopTimers();
-  if (clearAfterSeconds > 0) {
-    copiedValue = text;
-    const at = Date.now() + clearAfterSeconds * 1000;
-    timeout = setTimeout(() => void clearNow(false), clearAfterSeconds * 1000);
-    ticker = setInterval(() => {
-      if (pending) emit({ ...pending, remaining: Math.max(0, Math.ceil((pending.at - Date.now()) / 1000)) });
-    }, 500);
-    emit({ at, remaining: clearAfterSeconds, waiting: null });
-    toast.success(message, { id: "copied", duration: 3500 });
-  } else {
-    copiedValue = null;
-    emit(null);
-    toast.success(message, { id: "copied", duration: 2500 });
-  }
+  void countDown(text, clearAfterSeconds);
+  toast.success(message, { id: "copied", duration: 3000 });
   return true;
 }
 

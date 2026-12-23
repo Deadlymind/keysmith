@@ -2,7 +2,9 @@
 
 import { WifiOff } from "lucide-react";
 import { useEffect, useMemo } from "react";
-import { analyzePassword, MAX_ANALYSED_LENGTH } from "@/engine/analyze";
+import { analyzePassword } from "@/engine/analyze";
+import { MAX_ANALYSED_LENGTH } from "@/engine/limits";
+import { bitUnit, formatBits, rateBits } from "@/engine/strength";
 import { t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { CheckKey } from "@/bench/CheckKey";
@@ -15,12 +17,16 @@ import { handTyped, typedBefore } from "@/bench/visit";
 
 /**
  * Strength check for a typed password. The value lives in this component's state and nowhere
- * else: it is not sent, stored or logged, and it is gone when the component is.
+ * else: it is not sent, stored or logged, and it is gone when the component is. `made` knows the
+ * passwords of this visit and their exact figures, which nobody can see from the text alone.
  */
-export function Checker() {
-  useLocale();
+export function Checker({ made }: { made: (text: string) => number | null }) {
+  const lang = useLocale();
   const { value, reveal, setReveal, type, pick } = useTyped(typedBefore);
   const analysis = useMemo(() => analyzePassword(value), [value]);
+  const exact = value === "" ? null : made(value);
+  const estimate = exact === null;
+  const bits = exact ?? analysis.bits;
 
   // Typed on the home page and handed over: from now on it lives here alone.
   useEffect(() => handTyped(""), []);
@@ -34,24 +40,39 @@ export function Checker() {
             onChange={type}
             reveal={reveal}
             onReveal={setReveal}
+            verdict={
+              <span role="status" translate="no" data-testid="check-word">
+                {analysis.length > 0 ? (
+                  <>
+                    <strong>{t(rateBits(bits).label)}</strong> {estimate ? "≈ " : ""}
+                    {formatBits(bits, lang)} {bitUnit(bits, lang)}
+                  </>
+                ) : null}
+              </span>
+            }
             note={t("Up to {max} characters. Checking a password you already use is safe here, but never type one into a site you do not trust.", { max: MAX_ANALYSED_LENGTH })}
           />
           <Samples value={value} onPick={pick} />
         </div>
-        <CheckKey analysis={analysis} reveal={reveal} />
+        <CheckKey analysis={analysis} bits={bits} reveal={reveal} />
       </section>
       <div className="wide checker">
         {analysis.length === 0 ? (
           <p className="checker-empty" data-testid="checker-empty">
-            Start typing to see an estimate. It looks for dictionary words, common passwords, names, keyboard runs, sequences, repeats and dates.
+            Start typing to see an estimate. It looks for common passwords, words, names, well-known phrases, neighbouring keys, sequences, repeats and dates.
           </p>
         ) : (
           <>
             <section className="band" aria-label={t("Strength")}>
-              <Verdict bits={analysis.bits} estimate />
+              <Verdict bits={bits} estimate={estimate} />
               <div>
-                <TimeScale bits={analysis.bits} />
-                <TimesNote estimate />
+                {estimate ? null : (
+                  <p className="note" data-testid="made-here">
+                    You made this one here on this visit, so the figure is exact. The parts below only show what its text looks like.
+                  </p>
+                )}
+                <TimeScale bits={bits} />
+                <TimesNote estimate={estimate} />
                 <Assumptions />
               </div>
             </section>

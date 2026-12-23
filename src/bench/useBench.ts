@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Plan } from "@/engine/plan";
-import { DEFAULT_SETTINGS, loadSettings, planFor, saveSettings, type Settings } from "@/engine/settings";
+import { DEFAULT_SETTINGS, planFor, type Settings } from "@/engine/settings";
 import { useHistory } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { copySecret } from "./clipboard";
 import { type Cut, cutFor, cutFromDice, cutPair, isFinished, nameOf, type Work } from "./cut";
 import { turned } from "./dial";
 import { type Habits, habitsOf } from "./habits";
+import { loadSettings, saveSettings } from "./remembered";
 import { handedOver, type Made, received, remember } from "./visit";
 
 export interface Bench {

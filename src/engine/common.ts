@@ -1,8 +1,10 @@
 /**
  * Small built-in dictionaries for the password checker, each roughly ordered from most to least
- * common. They are deliberately compact: real attackers use lists with millions of entries, so
- * the checker's verdict on an unusual word is an upper bound, not a guarantee.
+ * common. They are deliberately compact: real attackers use lists with millions of entries. What
+ * is on none of these lists, but reads like a word, is judged letter by letter in `letters.ts`.
  */
+import { effWords } from "./eff-wordlist";
+import { FAME, FILL_WORDS, MORE_ELSEWHERE, MORE_NAMES, MORE_PASSWORDS, OTHER_SCRIPTS, PHRASES, PLACES, SMALL_WORDS, SURNAMES } from "./more-words";
 
 /** Passwords that show up at the top of leaked-password rankings year after year. */
 const COMMON_PASSWORDS =
@@ -43,48 +45,49 @@ const COMMON_ELSEWHERE =
   "woaini 5201314 1314520 a5201314 wodemima sakura arigato nihon tokyo aishiteru saranghae hanguk bharat krishna ganesh omsairam bangladesh pakistan allah lahore karachi habibi habibti " +
   "privet parol lubov rossiya moskva spartak zenit solnce kotik пароль привет любовь йцукен наташа марина солнышко россия москва привіт кохання україна київ";
 
-function ranked(source: string): Map<string, number> {
-  const map = new Map<string, number>();
-  let rank = 1;
-  for (const word of source.split(" ")) {
-    if (word && !map.has(word)) {
-      map.set(word, rank);
-      rank += 1;
-    }
-  }
-  return map;
+export type ListId = "passwords" | "phrases" | "names" | "words" | "eff";
+
+export interface Entry {
+  list: ListId;
+  /** What it costs to come across this entry in a list that begins with the most common ones. */
+  bits: number;
 }
 
-export interface Dictionary {
-  id: "passwords" | "names" | "words" | "eff";
-  /** Lower-cased entry → rank, starting at 1. */
-  ranks: Map<string, number>;
-  /** Added to every rank: how many guesses an attacker spends before starting on this list. */
-  offset: number;
-}
+/** Examples of how words are built: in English, and in the languages and names of everybody else. */
+export const examples = (): string[][] => [
+  [...COMMON_WORDS.split(" "), ...effWords()],
+  [COMMON_ELSEWHERE, MORE_ELSEWHERE, FILL_WORDS, COMMON_NAMES, MORE_NAMES, SURNAMES, PLACES].join(" ").split(" "),
+];
 
-let cached: Dictionary[] | null = null;
+/** Words of one and two letters. */
+export const SMALL: ReadonlySet<string> = new Set(SMALL_WORDS.split(" ").filter(Boolean));
 
-/** The dictionaries, built on first use. `effList` is passed in so this module stays small. */
-export function dictionaries(effList: readonly string[]): Dictionary[] {
+let cached: Map<string, Entry> | null = null;
+
+/** Every entry of the built-in lists with its price, built on first use. */
+export function dictionary(): Map<string, Entry> {
   if (cached) return cached;
-  const passwords = ranked(COMMON_PASSWORDS);
-  const names = ranked(COMMON_NAMES);
-  const words = ranked(`${COMMON_WORDS} ${COMMON_ELSEWHERE}`);
-  const eff = new Map<string, number>();
-  // The EFF list is alphabetical, not ordered by frequency, so every word gets the same cost.
-  for (const word of effList) eff.set(word, effList.length);
-  cached = [
-    { id: "passwords", ranks: passwords, offset: 0 },
-    { id: "words", ranks: words, offset: passwords.size },
-    { id: "names", ranks: names, offset: passwords.size },
-    { id: "eff", ranks: eff, offset: passwords.size + words.size },
-  ];
-  return cached;
-}
-
-export function longestEntryLength(list: Dictionary[]): number {
-  let longest = 0;
-  for (const dictionary of list) for (const key of dictionary.ranks.keys()) longest = Math.max(longest, key.length);
-  return longest;
+  const all = new Map<string, Entry>();
+  const passwords = new Set(`${COMMON_PASSWORDS} ${MORE_PASSWORDS}`.split(" "));
+  /** `before`: how many guesses somebody has spent when it is the turn of this list. */
+  const add = (list: ListId, words: Iterable<string>, before: number) => {
+    let rank = 0;
+    for (const word of words) {
+      if (word === "") continue;
+      rank += 1;
+      const bits = Math.max(Math.log2(before + rank), 1);
+      if ((all.get(word)?.bits ?? Infinity) > bits) all.set(word, { list, bits });
+    }
+  };
+  add("passwords", passwords, 0);
+  add("phrases", PHRASES.split(" "), passwords.size);
+  add("words", `${COMMON_WORDS} ${COMMON_ELSEWHERE} ${OTHER_SCRIPTS}`.split(" "), passwords.size);
+  for (const list of [FILL_WORDS, MORE_ELSEWHERE]) add("words", list.split(" "), passwords.size);
+  add("names", `${COMMON_NAMES} ${MORE_NAMES}`.split(" "), passwords.size);
+  for (const list of [SURNAMES, PLACES, FAME]) add("names", list.split(" "), passwords.size);
+  // The EFF list is alphabetical, not ordered by frequency, so every word gets the same price.
+  const bits = Math.log2(effWords().length);
+  for (const word of effWords()) if (!all.has(word)) all.set(word, { list: "eff", bits });
+  cached = all;
+  return all;
 }

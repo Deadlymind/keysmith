@@ -27,7 +27,7 @@ export const subjects: { id: string; title: string; questions: Question[] }[] = 
       },
       {
         q: "What does the clipboard auto-clear do?",
-        a: "After you copy a password, Keysmith can empty the clipboard after 15 seconds to 2 minutes, so the password does not stay there indefinitely. Browsers only let the active tab write to the clipboard, and some (Firefox and Safari) only straight after a click or key press. In those cases Keysmith tells you so and clears the clipboard when you return to the tab, or on your next click or key press in it. Clipboard history tools, such as the one built into Windows, keep their own copies that a web page cannot remove.",
+        a: "After you copy a password, Keysmith can empty the clipboard after 15 seconds to 2 minutes, so the password does not stay there indefinitely. Browsers only let the tab in front do that, and some (Firefox and Safari) only with a click or key press. So it happens when you are back on the tab, or with your next click in it. If you close the tab before, the password stays in the clipboard. If you have copied something else since, press \"Keep it\", because whatever is in the clipboard is erased. Clipboard history tools, such as the one built into Windows, keep their own copies that a web page cannot remove.",
       },
     ],
   },
@@ -61,7 +61,11 @@ export const subjects: { id: string; title: string; questions: Question[] }[] = 
       },
       {
         q: "How does the password checker estimate strength?",
-        a: "The checker looks for common passwords, dictionary words and names, including variations with capitals, reversed letters or similar-looking digits. It also recognises neighbouring keys like qwerty, sequences like abc or 1234, repeated text and dates. It uses these patterns to estimate how many guesses the password might take. The built-in dictionaries are small, and the checker cannot tell whether your password has appeared in a data breach.",
+        a: "It looks for common passwords, words, names and well-known phrases, also with capitals, backwards or with look-alike digits, and for neighbouring keys such as qwerty, sequences such as abc or 1234, repeats and dates. Letters that read like a word count as one from a dictionary of a few million, even if the checker does not know the word. Only what is left counts as random. The checker cannot tell whether your password has appeared in a data breach.",
+      },
+      {
+        q: "Why does the checker show another figure than the generator?",
+        a: "The generator knows how the password was made and counts exactly how many results are possible. The checker only sees the finished text and has to guess, so its figure can be a little higher or lower. The figure of the generator is the right one. The checker shows it as well for passwords you made on this visit.",
       },
     ],
   },

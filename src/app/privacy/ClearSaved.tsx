@@ -2,7 +2,7 @@
 
 import { Trash2 } from "lucide-react";
 import { useSyncExternalStore } from "react";
-import { clearSettings, STORAGE_KEY } from "@/engine/storage";
+import { forgetSettings, settingsAreSaved } from "@/bench/remembered";
 import { t } from "@/i18n";
 import { toast } from "@/kit";
 import { useLocale } from "@/use-locale";
@@ -16,20 +16,13 @@ const listen = (listener: () => void) => {
     window.removeEventListener("storage", listener);
   };
 };
-function isSaved(): boolean {
-  try {
-    return localStorage.getItem(STORAGE_KEY) !== null;
-  } catch {
-    return false;
-  }
-}
 
-/** Forgets the settings of the generator. */
+/** Forgets the settings of the generator, those of the classic design included. */
 export function ClearSaved() {
   useLocale();
-  const saved = useSyncExternalStore(listen, isSaved, () => null);
+  const saved = useSyncExternalStore(listen, settingsAreSaved, () => null);
   const clear = () => {
-    clearSettings();
+    forgetSettings();
     for (const listener of listeners) listener();
     toast.success(t("Your settings have been cleared"));
   };

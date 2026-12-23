@@ -1,14 +1,14 @@
 "use client";
 
 import { Download, Printer } from "lucide-react";
-import { useState } from "react";
 import { qr, qrPath } from "@/engine/qr";
 import { type WifiProblem, wifiProblem, wifiText } from "@/engine/wifi";
 import { t } from "@/i18n";
-import { fileName, save, toast } from "@/kit";
+import { fileName, picture, save, toast } from "@/kit";
 import { useLocale } from "@/use-locale";
 import { Bolt } from "@/bench/controls";
 import { Characters } from "@/bench/Secret";
+import { useKept } from "@/bench/visit";
 import { usePrint } from "./usePrint";
 
 const PROBLEMS: Record<WifiProblem, string> = {
@@ -28,26 +28,33 @@ function toSvg({ side, path }: { side: number; path: string }): Blob {
   return new Blob([`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${side} ${side}" shape-rendering="crispEdges"><rect width="${side}" height="${side}" fill="#fff"/><path d="${path}" fill="${INK}"/></svg>\n`], { type: "image/svg+xml" });
 }
 
-async function toPng({ side, path }: { side: number; path: string }): Promise<Blob> {
+function toPng({ side, path }: { side: number; path: string }): Promise<Blob> {
   const scale = Math.ceil(1200 / side);
   const canvas = document.createElement("canvas");
   canvas.width = side * scale;
   canvas.height = side * scale;
   const pen = canvas.getContext("2d");
-  if (!pen) throw new Error("no canvas");
+  if (!pen) return Promise.reject(new Error("no canvas"));
   pen.fillStyle = "#fff";
   pen.fillRect(0, 0, canvas.width, canvas.height);
   pen.scale(scale, scale);
   pen.fillStyle = INK;
   pen.fill(new Path2D(path));
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no picture"))), "image/png"));
+  return picture(canvas);
+}
+
+/** The code holds the password, so it is said once more when it leaves the page. */
+function saveCode(file: Blob, network: string, kind: "svg" | "png"): void {
+  const name = fileName(`${network} wifi`, kind);
+  save(file, name, { quiet: true, next: [] });
+  toast.success(t("Saved {name}", { name }), { id: "saved", description: t("The code contains the password. Whoever sees it can join the network."), duration: 6000 });
 }
 
 /** A card for the fridge: guests scan it and are online. `blocked` says why the key on the bench is no password for a network. */
 export function WifiCard({ password, blocked, reveal, onReveal }: { password: string; blocked: string | null; reveal: boolean; onReveal: () => void }) {
   useLocale();
-  const [name, setName] = useState("");
-  const [hidden, setHidden] = useState(false);
+  const [name, setName] = useKept("network", "");
+  const [hidden, setHidden] = useKept("network is hidden", false);
   const { sheet, print } = usePrint();
   const wrong = wifiProblem({ name, password });
   const problem = blocked ?? (wrong ? t(PROBLEMS[wrong]) : null);
@@ -56,14 +63,14 @@ export function WifiCard({ password, blocked, reveal, onReveal }: { password: st
 
   const savePicture = async (from: { side: number; path: string }) => {
     try {
-      save(await toPng(from), fileName(`${name} wifi`, "png"), { next: [] });
+      saveCode(await toPng(from), name, "png");
     } catch {
       toast.error(t("This browser could not make the picture. Save it as SVG instead."));
     }
   };
 
   const card = code ? (
-    <div className="wifi-card" data-user-content="">
+    <div className="wifi-card" data-user-content="" data-secret="">
       <svg viewBox={`0 0 ${code.side} ${code.side}`} role="img" aria-label={t("QR code for the Wi-Fi network")} shapeRendering="crispEdges">
         <path d={code.path} fill={INK} />
       </svg>
@@ -94,7 +101,7 @@ export function WifiCard({ password, blocked, reveal, onReveal }: { password: st
               <Printer size={18} aria-hidden="true" />
               <span>Print the card</span>
             </button>
-            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} SVG`} onClick={() => save(toSvg(code), fileName(`${name} wifi`, "svg"), { next: [] })}>
+            <button type="button" className="btn small" translate="no" aria-label={`${t("Save")} SVG`} onClick={() => saveCode(toSvg(code), name, "svg")}>
               <Download size={16} aria-hidden="true" />
               SVG
             </button>

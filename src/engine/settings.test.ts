@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { toCsv, toTxt } from "./export";
+import { spreadsheetChanges, toCsv, toTxt } from "./export";
+import { ALL_SYMBOLS, DEFAULT_SYMBOLS, SAFE_SYMBOLS } from "./password";
 import { follow, readRules } from "./rules";
 import { DEFAULT_SETTINGS, MODES, pairKindOf, planFor, sanitizeSettings, SECRET_KINDS, type Settings } from "./settings";
 
@@ -22,7 +23,7 @@ describe("settings", () => {
     expect(cleaned.mode).toBe("pin");
     expect(cleaned.password.length).toBe(128);
     expect(cleaned.password.lower).toBe(false);
-    expect(cleaned.password.symbolSet).toHaveLength(128);
+    expect(cleaned.password.symbolSet).toBe("#");
     expect(cleaned.passphrase).toMatchObject({ words: 3, separator: "-", capitalisation: "title" });
     expect(cleaned.pin.length).toBe(4);
     expect(cleaned.bulkCount).toBe(500);
@@ -33,6 +34,16 @@ describe("settings", () => {
     const cleaned = sanitizeSettings({ ...DEFAULT_SETTINGS, lastPassword: "hunter2", history: ["a", "b"], checked: "secret" });
     expect(Object.keys(cleaned).sort()).toEqual(["bulkCount", "clipboardClearSeconds", "dice", "mode", "passphrase", "password", "pattern", "pin", "pronounceable", "reveal", "secret"]);
     expect(JSON.stringify(cleaned)).not.toContain("hunter2");
+  });
+
+  it("lets nothing but symbols into the set of symbols", () => {
+    const set = (symbolSet: string) => sanitizeSettings({ password: { symbolSet } }).password.symbolSet;
+    // A password in the wrong field. Its letters and digits have no use here and must not be written down.
+    expect(set("meinPasswort77!")).toBe("!");
+    expect(set("Tr0ub4dor&3 §§ ñ")).toBe("&§");
+    for (const ready of [DEFAULT_SYMBOLS, SAFE_SYMBOLS, ALL_SYMBOLS]) expect(set(ready)).toBe(ready);
+    const site = { min: 8, avoid: "hunter<", was: { before: { symbolSet: "hunter2!" }, followed: { symbolSet: "hunter2?" } } };
+    expect(JSON.stringify(sanitizeSettings({ password: { site } }))).not.toContain("hunter");
   });
 
   it("keeps what earlier versions stored", () => {
@@ -71,6 +82,11 @@ describe("settings", () => {
 });
 
 describe("bulk export", () => {
+  it("knows what a spreadsheet would change when it opens the file", () => {
+    for (const changed of ["=SUM(A1)", "+4917", "-abcdef", "@home", "007123", "123456789012", "12e4", "3E10", "12-34", "3/4", "1.5", "12:30", "01-02-2026", "12-2026", "50%"]) expect(spreadsheetChanges(changed), changed).toBe(true);
+    for (const kept of ["482915", "x=1", "a-b-c", "tulip-anvil", "12e4x", "KFQP-3391", "1234-5678-9012", "Tr0ub4dor&3", "~#12"]) expect(spreadsheetChanges(kept), kept).toBe(false);
+  });
+
   it("writes one password per line", () => {
     expect(toTxt(["a", "b"])).toBe("a\nb\n");
     expect(toTxt([])).toBe("");

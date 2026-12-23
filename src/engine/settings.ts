@@ -8,7 +8,6 @@ import type { Plan } from "./plan";
 import { planPronounceable, type LetterCase, type PronounceableOptions } from "./pronounceable";
 import { NO_LIMIT } from "./rules";
 import { cleanPrefix, ENCODINGS, ENV_KINDS, MAX_ENV_LINES, planBytes, planEnv, planToken, planUuid, type BytesOptions, type EnvLine, type TokenOptions, type UuidVersion } from "./secrets";
-import { STORAGE_KEY } from "./storage";
 
 export type Mode = "password" | "passphrase" | "pin" | "pronounceable" | "pattern" | "secret";
 export const MODES: readonly Mode[] = ["password", "passphrase", "pin", "pronounceable", "pattern", "secret"];
@@ -116,7 +115,8 @@ function passwordChoices(value: unknown): PasswordChoices {
     upper: bool(raw.upper, d.upper),
     digits: bool(raw.digits, d.digits),
     symbols: bool(raw.symbols, d.symbols),
-    symbolSet: text(raw.symbolSet, 128, d.symbolSet),
+    // Letters and digits are of no use here, and may be part of a password that was pasted into the wrong field.
+    symbolSet: parseSymbolSet(text(raw.symbolSet, 128, d.symbolSet)).join(""),
     excludeLookalikes: bool(raw.excludeLookalikes, d.excludeLookalikes),
     requireEach: bool(raw.requireEach, d.requireEach),
     noRepeats: bool(raw.noRepeats, d.noRepeats),
@@ -202,25 +202,6 @@ export function sanitizeSettings(input: unknown): Settings {
     reveal: bool(raw.reveal, d.reveal),
     bulkCount: int(raw.bulkCount, LIMITS.bulk.min, LIMITS.bulk.max, d.bulkCount),
   };
-}
-
-export function loadSettings(): Settings {
-  try {
-    const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored ? sanitizeSettings(JSON.parse(stored)) : DEFAULT_SETTINGS;
-  } catch {
-    return DEFAULT_SETTINGS;
-  }
-}
-
-/** Whether the choice was kept. Storage can be full or blocked (private mode). The app works without it. */
-export function saveSettings(settings: Settings): boolean {
-  try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** The key pairs come from the browser's own cryptography and take a moment. */

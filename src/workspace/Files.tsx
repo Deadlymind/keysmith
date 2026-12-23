@@ -33,7 +33,7 @@ function File({ name, title, note, text, hide, clearAfter, children }: { name: s
           </button>
         </span>
       </figcaption>
-      <pre dir="ltr" translate="no" data-user-content="" data-lines={lines || undefined} tabIndex={0} aria-label={t(title)}>
+      <pre dir="ltr" translate="no" data-user-content="" data-secret={clearAfter > 0 ? "" : undefined} data-lines={lines || undefined} tabIndex={0} aria-label={t(title)}>
         {hide ? <span className="hidden-file">{t("Hidden")}</span> : children}
       </pre>
     </figure>

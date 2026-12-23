@@ -101,14 +101,23 @@ export function ageFiles(identity: Uint8Array, recipient: Uint8Array): Pair {
 
 /* ------------------------------------------------------------------- making */
 
-/** The last 32 bytes of a PKCS #8 file for these two algorithms are the private key itself. */
+/**
+ * The private key inside a PKCS #8 file (RFC 8410): 32 bytes in a string in a string. A browser may
+ * add more behind it, for example the public key, so the place is looked for and not counted from the end.
+ */
+export function privateKeyIn(file: Uint8Array): Uint8Array {
+  const at = file.findIndex((_, index) => file[index] === 0x04 && file[index + 1] === 0x22 && file[index + 2] === 0x04 && file[index + 3] === 0x20);
+  if (at < 0 || file.length < at + 36) throw new Error("no private key in the file");
+  return file.slice(at + 4, at + 36);
+}
+
 async function rawPair(algorithm: "Ed25519" | "X25519"): Promise<{ privateKey: Uint8Array; publicKey: Uint8Array }> {
   const { subtle } = globalThis.crypto;
   if (!subtle) throw new PairUnavailable("WebCrypto needs https");
   try {
     const pair = (await subtle.generateKey({ name: algorithm }, true, algorithm === "Ed25519" ? ["sign", "verify"] : ["deriveBits"])) as CryptoKeyPair;
     const [file, raw] = await Promise.all([subtle.exportKey("pkcs8", pair.privateKey), subtle.exportKey("raw", pair.publicKey)]);
-    return { privateKey: new Uint8Array(file).slice(-32), publicKey: new Uint8Array(raw) };
+    return { privateKey: privateKeyIn(new Uint8Array(file)), publicKey: new Uint8Array(raw) };
   } catch (error) {
     throw new PairUnavailable(error instanceof Error ? error.message : String(error));
   }

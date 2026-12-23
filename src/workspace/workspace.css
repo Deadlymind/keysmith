@@ -131,9 +131,18 @@
   border-block-start: 1px solid var(--line);
 }
 .habits .field {
-  grid-template-columns: auto minmax(150px, auto);
+  flex: 1 1 320px;
+  grid-template-columns: auto minmax(150px, auto) minmax(0, 1fr);
   align-items: center;
-  gap: 14px;
+  gap: 8px 14px;
+}
+.habits .hint {
+  grid-column: 1 / -1;
+}
+@media (max-width: 620px) {
+  .habits .field {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, auto);
+  }
 }
 
 /* Four kinds of characters, stamped on plates */

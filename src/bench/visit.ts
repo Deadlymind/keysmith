@@ -1,9 +1,9 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
-import { loadSettings, saveSettings } from "@/engine/settings";
+import { useState, useSyncExternalStore } from "react";
 import type { Work } from "./cut";
 import { type Habits, habitsOf } from "./habits";
+import { loadSettings, saveSettings } from "./remembered";
 
 /**
  * What this visit has made so far. It lives in the memory of the tab: it survives a walk through
@@ -19,6 +19,11 @@ export interface Made {
   time: number;
 }
 
+/** A key is gone when its page is. So the button for the other design opens it in a tab of its own from now on. */
+const somethingToLose = (): void => {
+  window.loadoutOpenWork = true;
+};
+
 const LIMIT = 50;
 let list: readonly Made[] = [];
 const listeners = new Set<() => void>();
@@ -32,6 +37,7 @@ function publish(next: readonly Made[]): void {
 const dropped = new Set<number>();
 
 export const remember = (made: Made): void => {
+  somethingToLose();
   if (!dropped.has(made.id) && !list.some((one) => one.id === made.id)) publish([made, ...list].slice(0, LIMIT));
 };
 export const forget = (id: number): void => {
@@ -55,6 +61,35 @@ export const useVisit = (): readonly Made[] =>
     () => list,
     () => nothing,
   );
+
+/** What a part of the page made or was told, for when it comes back on the screen: a list of keys, the name of a network. */
+const kept = new Map<string, unknown>();
+export function useKept<T>(name: string, begin: T): readonly [T, (next: T) => void] {
+  const [value, setValue] = useState<T>(() => (kept.has(name) ? (kept.get(name) as T) : begin));
+  return [
+    value,
+    (next) => {
+      somethingToLose();
+      kept.set(name, next);
+      setValue(next);
+    },
+  ];
+}
+
+/** Many keys that were made at once. */
+export interface Batch {
+  list: readonly string[];
+  bits: number;
+  /** The settings they were made with. */
+  recipe: string;
+}
+export const BATCH = "batch";
+
+/** The exact figure for a password of this visit, because the generator knows how it was made. Null for everything else. */
+export function madeHere(text: string): number | null {
+  const batch = kept.get(BATCH) as Batch | undefined;
+  return list.find((one) => one.text === text)?.bits ?? (batch?.list.includes(text) ? batch.bits : null);
+}
 
 /** The key on the bench of one page, for the bench of the next one. What was covered there stays covered. */
 let handed: Work | null = null;

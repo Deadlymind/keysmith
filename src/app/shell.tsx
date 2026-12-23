@@ -6,6 +6,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ThemeProvider, useTheme } from "next-themes";
 import { type ReactNode, Suspense, useEffect, useRef } from "react";
 import { useAlive } from "@/bench/useAlive";
+import { DesignSwitch } from "@/design/DesignSwitch";
 import { t } from "@/i18n";
 import { Kit, LoadoutButton } from "@/kit";
 import { LanguageMenu } from "./language";
@@ -83,6 +84,7 @@ function PageMenu() {
       </button>
       <nav ref={menu} id="page-menu" popover="auto" className="menu page-menu" aria-label={t("Menu")} onClick={() => menu.current?.hidePopover()}>
         <PageLinks />
+        <DesignSwitch here="new" row />
       </nav>
     </>
   );
@@ -99,13 +101,14 @@ function Frame({ children }: { children: ReactNode }) {
       <header className="top">
         <Link href="/" className="brand" translate="no">
           {/* eslint-disable-next-line @next/next/no-img-element -- a drawing of 1 KB */}
-          <img src="/icon.svg" alt="" width={36} height={36} />
+          <img src="/kit/icons/keysmith.svg" alt="" width={36} height={36} />
           {site.name}
         </Link>
         <nav className="top-pages" aria-label="Main">
           <PageLinks />
         </nav>
         <div className="top-tools">
+          <DesignSwitch here="new" />
           <LanguageMenu />
           <ThemeMenu />
           <PageMenu />

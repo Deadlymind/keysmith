@@ -36,7 +36,7 @@ export function Secret({ text, reveal, children }: { text: string; reveal: boole
     );
   }
   return (
-    <span className="secret" translate="no" data-user-content="" dir="ltr">
+    <span className="secret" translate="no" data-user-content="" data-secret="" dir="ltr">
       {children ?? <Characters text={text} />}
     </span>
   );

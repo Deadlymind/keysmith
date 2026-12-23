@@ -28,6 +28,12 @@ export const site = {
   ],
 } as const;
 
+/** The generator and the check share an address, and the check puts its own title there. */
+export const titles = {
+  generator: "Password, passphrase and PIN generator · Keysmith",
+  check: "Check a password · Keysmith",
+} as const;
+
 const card = { url: "/social/en.png", width: 1200, height: 630, alt: "Keysmith — free password and passphrase generator" };
 
 /** Title, description and card of one page. The title is a whole text, because that is how it is translated. */

@@ -609,6 +609,9 @@ sup {
   font: 800 1.625rem / 1 var(--display);
   letter-spacing: -0.015em;
   text-decoration: none;
+  /* The name stays whole. Outside English the header may break the words of its links anywhere. */
+  white-space: nowrap !important;
+  overflow-wrap: normal !important;
 }
 .brand img {
   flex: none;
@@ -736,7 +739,8 @@ sup {
   .top .page-menu-button {
     display: grid;
   }
-  .top-pages {
+  .top-pages,
+  .top .ld-design {
     display: none;
   }
   .menu {
@@ -748,6 +752,9 @@ sup {
   }
 }
 @media (max-width: 480px) {
+  .top {
+    column-gap: 8px;
+  }
   .brand {
     gap: 9px;
     font-size: 1.4375rem;

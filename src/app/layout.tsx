@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Mono, Inclusive_Sans, Roboto_Slab, Rokkitt } from "next/font/google";
+import { DesignArrives } from "@/design/arrive";
 import { Arrive } from "@/kit/Arrive";
 import { LanguageRuntime } from "./language";
 import { metaOf, site } from "./meta";
@@ -34,6 +35,9 @@ export const viewport: Viewport = {
 export default function Layout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" translate="no" className={`${rokkitt.variable} ${slab.variable} ${inclusive.variable} ${atkinson.variable}`} suppressHydrationWarning>
+      <head>
+        <DesignArrives here="new" />
+      </head>
       <body>
         <Arrive />
         <Shell>{children}</Shell>

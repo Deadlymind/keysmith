@@ -43,6 +43,7 @@ export function Drawers({ bench, wish, reason }: { bench: Bench; wish: string | 
     bulk: () => (
       <Bulk
         plan={plan}
+        recipe={JSON.stringify([settings.mode, settings[settings.mode]])}
         reason={usesDice(settings) ? t("With real dice you make one key at a time. Turn off “Roll real dice” first.") : plan === null ? t("Key pairs are made one at a time.") : undefined}
         count={habits.bulkCount}
         onCount={(bulkCount) => bench.setHabits({ bulkCount })}

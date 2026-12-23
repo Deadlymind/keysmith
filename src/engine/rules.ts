@@ -158,7 +158,7 @@ export function readRules(input: string): Reading {
   const kept = otherFacts(found, [
     ["kinds", "Several kinds of characters", "one of each kind is used"],
     ["personal", "Names and personal details", "random characters contain none"],
-    ["words", "Dictionary words and common passwords", "random characters are neither"],
+    ["words", "Dictionary words and common passwords", "random characters hardly ever contain one"],
     ["earlier", "Earlier passwords", "a random password is always new"],
     ["foreign", "Accented letters and emojis", "never used here"],
     ["other", "Expiry, upper and lower case matter", "nothing to set"],

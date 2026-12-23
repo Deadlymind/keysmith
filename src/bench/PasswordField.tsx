@@ -2,7 +2,7 @@
 
 import { Eye, EyeOff, X } from "lucide-react";
 import { type CSSProperties, type ReactNode, useId, useSyncExternalStore } from "react";
-import { MAX_ANALYSED_LENGTH } from "@/engine/analyze";
+import { MAX_ANALYSED_LENGTH } from "@/engine/limits";
 import { rtl, t } from "@/i18n";
 import { useLocale } from "@/use-locale";
 
@@ -14,13 +14,16 @@ const never = () => () => {};
  */
 const canMaskWithCss = () => typeof CSS !== "undefined" && CSS.supports("-webkit-text-security", "disc");
 
-export function PasswordField({ value, onChange, reveal, onReveal, note }: { value: string; onChange: (value: string) => void; reveal: boolean; onReveal: (reveal: boolean) => void; note?: ReactNode }) {
+export function PasswordField({ value, onChange, reveal, onReveal, verdict, note }: { value: string; onChange: (value: string) => void; reveal: boolean; onReveal: (reveal: boolean) => void; /** The result in a few words, where the result itself is out of sight. */ verdict?: ReactNode; note?: ReactNode }) {
   useLocale();
   const id = useId();
   const cssMask = useSyncExternalStore(never, canMaskWithCss, () => false);
   return (
     <div className="typed">
-      <label htmlFor={id}>Password to check</label>
+      <div className="typed-head">
+        <label htmlFor={id}>Password to check</label>
+        {verdict}
+      </div>
       <div className="typed-row">
         <input
           id={id}

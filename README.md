@@ -15,7 +15,7 @@ It is one of the free [Loadout](https://deadlymind.com/en/loadout) apps.
 - **Secrets for code.** API tokens with a prefix and a checksum, random bytes in hex, Base64 or Base32, UUIDs of version 4 and 7, whole `.env` files, and key pairs for SSH, WireGuard and age.
 - **Real dice.** Roll five times for every word and Keysmith looks it up, for those who would rather not trust a browser with it.
 - **Strength you can check.** The exact number of possible results, a rating in plain words, and the average time that three named kinds of attacker need. "How this is calculated" shows the working.
-- **A check for your own password.** It looks for words, names, dates, keyboard runs and repeats, and cuts the key accordingly: what a guessing program knows already hardly leaves a mark.
+- **A check for your own password.** It looks for common passwords, words, names, phrases, dates, keyboard runs and repeats, and cuts the key accordingly: what a guessing program knows already hardly leaves a mark.
 - **Ways to hand it over.** The spelling alphabet with large print, a Wi-Fi card with a QR code, up to 500 at once as text or CSV, and a clipboard that empties itself.
 - **Undo.** Every key can be brought back, together with its settings.
 
@@ -23,7 +23,7 @@ Twenty languages, light and dark, on phones too, and without a connection.
 
 ## Privacy
 
-Secrets live in the memory of the tab and nowhere else. Only settings are stored, and the privacy page says which ones and clears them. The text of a website's rules, the name of a Wi-Fi network and everything typed into the check are forgotten when you leave the page.
+Secrets live in the memory of the tab and nowhere else. Only settings are stored, and the privacy page says which ones and clears them. The text of a website's rules, the name of a Wi-Fi network and everything typed into the check are gone with it.
 
 Reading aloud only uses voices that work on the device. Browsers also offer voices that send the text to a server, and those are left out.
 
@@ -42,7 +42,7 @@ A static [Next.js](https://nextjs.org) site in strict TypeScript, without any li
 
 ### What the numbers assume
 
-The attacker knows that you used Keysmith and with which settings. The times are averages: half of all possibilities, divided by 100 guesses an hour (a login form with a limit), 10,000 a second (a stolen database with a slow hash) or 100 billion a second (a fast hash). The figures of the check are an estimate. It cannot tell whether a password has appeared in a data breach.
+The attacker knows that you used Keysmith and with which settings. The times are averages: half of all possibilities, divided by 100 guesses an hour (a login form with a limit), 10,000 a second (a stolen database with a slow hash) or 100 billion a second (a fast hash). The figures of the check are an estimate: letters that read like a word cost what a word costs in a dictionary of four million, and only what is left counts as random. It cannot tell whether a password has appeared in a data breach.
 
 ## Development
 

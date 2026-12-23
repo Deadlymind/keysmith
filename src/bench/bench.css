@@ -455,7 +455,15 @@
   gap: 8px;
   max-width: 760px;
 }
-.typed label {
+.typed-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+.typed label,
+.typed-head strong {
   font-weight: 600;
 }
 .typed-row {

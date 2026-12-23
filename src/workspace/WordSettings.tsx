@@ -132,6 +132,7 @@ export function PatternSettings({ settings, onChange }: Props) {
           <p id="mask-hint" className="hint">
             Anything that is not in the list stays as it is. A backslash takes the meaning from the next sign.
           </p>
+          <p className="hint">The pattern is kept in this browser, so do not write anything secret into it.</p>
         </div>
         <ul className="signs-list">
           {PATTERN_SIGNS.map(({ sign, name }) => (

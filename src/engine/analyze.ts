@@ -1,18 +1,19 @@
 /**
  * A local, pattern-aware strength estimate for a password somebody typed.
  *
- * The password is split into the cheapest possible sequence of recognisable pieces (dictionary
- * words, keyboard runs, sequences, repeats, dates) and leftover characters, and the cost of
+ * The password is split into the cheapest possible sequence of recognisable pieces (words, names,
+ * phrases, keyboard runs, sequences, repeats, dates) and leftover characters, and the cost of
  * guessing each piece is added up in bits. It is an estimate of how a smart guessing program
  * would fare, not a proof.
  *
  * Privacy: this module is pure computation. It makes no network requests, writes nothing to
  * storage and logs nothing. The password only exists in the arguments and the returned value.
  */
-import { dictionaries, longestEntryLength, type Dictionary } from "./common";
-import { effWords } from "./eff-wordlist";
+import { dictionary, SMALL, type ListId } from "./common";
+import { plainLetters, scriptOf, syllableBits, wordBits } from "./letters";
+import { MAX_ANALYSED_LENGTH } from "./limits";
 
-export type SegmentKind = "dictionary" | "sequence" | "keyboard" | "repeat" | "date" | "year" | "random";
+export type SegmentKind = "dictionary" | "wordlike" | "sequence" | "keyboard" | "repeat" | "date" | "year" | "random";
 
 export interface Segment {
   start: number;
@@ -24,8 +25,10 @@ export interface Segment {
   note: string;
   /** Keep the repeated unit out of translation keys. */
   repeat?: { unit: string; count: number; single: boolean };
-  /** Which dictionary matched, when `kind` is "dictionary". */
-  source?: Dictionary["id"];
+  /** Which list matched, when `kind` is "dictionary". */
+  source?: ListId;
+  /** Whether it stands there exactly as on the list, apart from capitals. */
+  exact?: boolean;
 }
 
 export interface Analysis {
@@ -37,8 +40,6 @@ export interface Analysis {
   warnings: string[];
   suggestions: string[];
 }
-
-export const MAX_ANALYSED_LENGTH = 256;
 
 const log2 = Math.log2;
 
@@ -55,18 +56,68 @@ function classOf(ch: string): CharClass {
   return "other";
 }
 
-const CLASS_SIZE: Record<CharClass, number> = { lower: 26, upper: 26, digit: 10, symbol: 32, space: 1, other: 100 };
+const CLASS_SIZE = { lower: 26, upper: 26, digit: 10, symbol: 32, space: 1 };
+type Common = keyof typeof CLASS_SIZE;
+/** An accent is one more choice on top of the letter below it. */
+const ACCENT_BITS = 2;
 
-/** Size of the smallest standard character pool that contains every given character. */
-function poolSize(chars: string[]): number {
-  const seen = new Set<CharClass>();
-  for (const ch of chars) seen.add(classOf(ch));
-  let size = 0;
-  for (const cls of seen) size += CLASS_SIZE[cls];
-  return Math.max(size, 1);
+interface Sign {
+  /** One of the signs on every keyboard, or a letter with an accent, which counts as the letter below it. */
+  common: Common | null;
+  accent: boolean;
+  /** Everything else belongs to a script of its own. */
+  script: number;
+  size: number;
+  upper: boolean;
 }
 
-/* ------------------------------------------------------------- dictionary */
+const signs = new Map<string, Sign>();
+function signOf(ch: string): Sign {
+  let sign = signs.get(ch);
+  if (!sign) {
+    const own = classOf(ch);
+    const upper = ch !== ch.toLowerCase();
+    const latin = own === "other" && /\p{Script=Latin}/u.test(ch);
+    sign = { common: own === "other" ? (latin ? (upper ? "upper" : "lower") : null) : own, accent: latin, upper, ...(own === "other" && !latin ? scriptOf(ch) : { script: -1, size: 0 }) };
+    if (signs.size > 2000) signs.clear();
+    signs.set(ch, sign);
+  }
+  return sign;
+}
+
+const isLetter = (ch: string) => /\p{L}/u.test(ch);
+const isDigit = (ch: string) => ch >= "0" && ch <= "9";
+
+/** Keys and codes use a small alphabet: hexadecimal, Base32 and Base64. */
+function codePool(text: string): number | null {
+  if (/^(?=.*\d)(?=.*[a-f])[\da-f]{8,}$|^(?=.*\d)(?=.*[A-F])[\dA-F]{8,}$/.test(text)) return 16;
+  if (/^(?=.*\d)(?=.*[A-Z])[A-Z2-7]{16,}$/.test(text)) return 32;
+  if (/^(?=.*\d)(?=.*[A-Z])(?=.*[a-z])([\w-]{20,}|[A-Za-z\d+/]{20,}={0,2})$/.test(text)) return 64;
+  return null;
+}
+
+/** What each of these characters costs, if they were drawn at random from the smallest usual alphabet that has them all. */
+function pricesFor(chars: readonly string[]): (ch: string) => number {
+  const code = codePool(chars.join(""));
+  const cases = new Map<number, Set<boolean>>();
+  const classes = new Set<Common>();
+  for (const ch of chars) {
+    const { common, script, upper } = signOf(ch);
+    if (common) classes.add(common);
+    else cases.set(script, (cases.get(script) ?? new Set()).add(upper));
+  }
+  let pool = 0;
+  for (const one of classes) pool += CLASS_SIZE[one];
+  const each = log2(Math.max(code ?? pool, 1));
+  return (ch) => {
+    if (code && ch === "=") return 0;
+    const { common, accent, script, size } = signOf(ch);
+    if (common) return each + (accent ? ACCENT_BITS : 0);
+    return log2(size * (cases.get(script)?.size ?? 1));
+  };
+}
+
+/* ------------------------------------------------------- words, names, phrases */
 
 const LEET: Record<string, string[]> = {
   "@": ["a"],
@@ -95,51 +146,26 @@ function nCk(n: number, k: number): number {
 }
 
 /** Extra guesses needed to cover the capitalisation used, in bits. */
-function capitalisationBits(token: string[]): number {
-  let upper = 0;
-  let lower = 0;
-  for (const ch of token) {
-    const cls = classOf(ch);
-    if (cls === "upper") upper += 1;
-    else if (cls === "lower") lower += 1;
-  }
+function capitalisationBits(token: readonly string[]): number {
+  const isUpper = (ch: string) => ch !== ch.toLowerCase();
+  const letters = token.filter((ch) => ch.toLowerCase() !== ch.toUpperCase());
+  const upper = letters.filter(isUpper).length;
+  const lower = letters.length - upper;
   if (upper === 0) return 0;
-  const firstOnly = upper === 1 && classOf(token[0]) === "upper";
-  const lastOnly = upper === 1 && classOf(token[token.length - 1]) === "upper";
-  if (lower === 0 || firstOnly || lastOnly) return 1;
+  if (lower === 0 || (upper === 1 && (isUpper(letters[0]) || isUpper(letters[letters.length - 1])))) return 1;
   let variations = 0;
   for (let k = 1; k <= Math.min(upper, lower); k += 1) variations += nCk(upper + lower, k);
-  return log2(Math.max(variations, 2));
-}
-
-/** The token with look-alike digits and symbols turned back into letters, in each plausible way. */
-function unleet(lowered: string[]): { text: string; substitutions: number }[] {
-  const used = new Set<string>();
-  let ambiguous = false;
-  for (const ch of lowered) {
-    const options = LEET[ch];
-    if (options) {
-      used.add(ch);
-      if (options.length > 1) ambiguous = true;
-    }
-  }
-  if (used.size === 0) return [];
-  const variants = ambiguous ? [0, 1] : [0];
-  return variants.map((choice) => ({
-    text: lowered.map((ch) => (LEET[ch] ? LEET[ch][Math.min(choice, LEET[ch].length - 1)] : ch)).join(""),
-    substitutions: used.size,
-  }));
+  const bits = log2(Math.max(variations, 2));
+  // "ToBeOrNotToBe": a capital wherever a word begins, and never two in a row.
+  return isUpper(letters[0]) && !letters.some((ch, at) => at > 0 && isUpper(ch) && isUpper(letters[at - 1])) ? Math.min(bits, 3) : bits;
 }
 
 /** What stands on the same keys without shift: "!QAZ" is "1qaz". */
 const UNSHIFTED = new Map([..."!@#$%^&*()"].map((sign, index) => [sign, "1234567890"[index]]));
-const unshifted = (lowered: string[]) => lowered.map((ch) => UNSHIFTED.get(ch) ?? ch).join("");
-
-const withoutAccents = (text: string) => text.normalize("NFD").replace(/\p{M}/gu, "");
 
 type How = "plain" | "reversed" | "swapped";
 /** What is said about a word that was found, in small letters and with capitals. Whole sentences: every language puts the parts in an order of its own. */
-const FOUND: Record<Dictionary["id"], Record<How, readonly [small: string, capitals: string]>> = {
+const FOUND: Record<Exclude<ListId, "phrases">, Record<How, readonly [small: string, capitals: string]>> = {
   passwords: {
     plain: ["a very common password", "a very common password, capitalised"],
     reversed: ["a very common password, reversed", "a very common password, reversed, capitalised"],
@@ -161,53 +187,218 @@ const FOUND: Record<Dictionary["id"], Record<How, readonly [small: string, capit
     swapped: ["a dictionary word, with letters swapped for look-alikes", "a dictionary word, with letters swapped for look-alikes, capitalised"],
   },
 };
+const PHRASE = "a well-known phrase";
 
-function dictionaryMatches(chars: string[], lists: Dictionary[], maxLength: number): Segment[] {
+const SHORTEST = 3;
+/** Changed words have to be longer, or half of all random passwords would contain one. */
+const SHORTEST_CHANGED = 4;
+/** Three letters in the middle of other letters are more often chance than a word. */
+const OPEN_SIDE_BITS = 3;
+
+let longest = 0;
+const longestEntry = () => (longest ||= Math.max(...[...dictionary().keys()].map((word) => word.length)));
+
+/** Whether a word can end here: not in the middle of a row of letters or digits. "MyDog" has such a place in the middle. */
+function endsAt(chars: readonly string[], at: number): boolean {
+  if (at <= 0 || at >= chars.length) return true;
+  const [before, after] = [chars[at - 1], chars[at]];
+  if (isDigit(before) && isDigit(after)) return false;
+  if (!isLetter(before) || !isLetter(after)) return true;
+  return before === before.toLowerCase() && after !== after.toLowerCase();
+}
+
+/** Everything that stands on one of the lists, as it is, with capitals, reversed or with look-alikes. */
+function dictionaryMatches(chars: readonly string[]): Segment[] {
+  const all = dictionary();
   const found: Segment[] = [];
-  const n = chars.length;
-  for (let start = 0; start < n; start += 1) {
-    for (let end = start + 3; end <= Math.min(n, start + maxLength); end += 1) {
-      const token = chars.slice(start, end);
-      const lowered = token.map((c) => c.toLowerCase());
-      const plain = lowered.join("");
-      const candidates: { text: string; extraBits: number; how: How }[] = [
-        { text: plain, extraBits: 0, how: "plain" },
-        { text: withoutAccents(plain), extraBits: 0, how: "plain" },
-        { text: unshifted(lowered), extraBits: 1, how: "plain" },
-      ];
-      candidates.push({ text: [...lowered].reverse().join(""), extraBits: 1, how: "reversed" });
-      for (const variant of unleet(lowered)) {
-        candidates.push({ text: variant.text, extraBits: variant.substitutions, how: "swapped" });
-      }
-
-      let best: Segment | null = null;
-      for (const candidate of candidates) {
-        for (const list of lists) {
-          const rank = list.ranks.get(candidate.text);
-          if (rank === undefined) continue;
-          const caps = capitalisationBits(token);
-          const bits = Math.max(log2(list.offset + rank), 1) + candidate.extraBits + caps;
-          if (best && best.bits <= bits) continue;
-          best = {
-            start,
-            end,
-            text: token.join(""),
-            kind: "dictionary",
-            bits,
-            note: FOUND[list.id][candidate.how][caps > 0 ? 1 : 0],
-            source: list.id,
-          };
+  const small = chars.map((ch) => ch.toLowerCase());
+  const plain = plainLetters(chars);
+  for (let start = 0; start < chars.length; start += 1) {
+    let [asTyped, withoutAccents, withoutShift, reversed, swapped, swappedToo] = ["", "", "", "", "", ""];
+    const substitutes = new Set<string>();
+    for (let end = start + 1; end <= Math.min(chars.length, start + longestEntry()); end += 1) {
+      const ch = small[end - 1];
+      const instead = LEET[ch];
+      if (instead) substitutes.add(ch);
+      asTyped += ch;
+      withoutAccents += plain[end - 1];
+      withoutShift += UNSHIFTED.get(ch) ?? ch;
+      reversed = plain[end - 1] + reversed;
+      swapped += instead ? instead[0] : plain[end - 1];
+      swappedToo += instead ? instead[instead.length - 1] : plain[end - 1];
+      const length = end - start;
+      if (length < SHORTEST) continue;
+      let best: { list: ListId; bits: number; how: How } | null = null;
+      const look = (word: string, extra: number, how: How) => {
+        const entry = all.get(word);
+        if (entry && (!best || entry.bits + extra < best.bits)) best = { list: entry.list, bits: entry.bits + extra, how };
+      };
+      look(asTyped, 0, "plain");
+      look(withoutAccents, 0, "plain");
+      if (length >= SHORTEST_CHANGED) {
+        look(withoutShift, 1, "plain");
+        look(reversed, 1, "reversed");
+        if (substitutes.size > 0) {
+          look(swapped, substitutes.size, "swapped");
+          look(swappedToo, substitutes.size, "swapped");
         }
       }
-      if (best) found.push(best);
+      if (!best) continue;
+      const { list, bits, how } = best as { list: ListId; bits: number; how: How };
+      const token = chars.slice(start, end);
+      const capitals = capitalisationBits(token);
+      found.push({
+        start,
+        end,
+        text: token.join(""),
+        kind: "dictionary",
+        bits: bits + capitals,
+        note: list === "phrases" ? PHRASE : FOUND[list][how][capitals > 0 ? 1 : 0],
+        source: list,
+        exact: how === "plain",
+      });
     }
   }
   return found;
 }
 
+/** Whether words can be kept apart by this, or end here. */
+const isGap = (ch: string | undefined) => ch === undefined || " -_.,'".includes(ch);
+
+/** Rows of at least so many letters. */
+function rowsOfLetters(chars: readonly string[], least: number): [start: number, end: number][] {
+  const rows: [number, number][] = [];
+  let start = -1;
+  for (let at = 0; at <= chars.length; at += 1) {
+    if (at < chars.length && isLetter(chars[at])) {
+      if (start < 0) start = at;
+    } else if (start >= 0) {
+      if (at - start >= least) rows.push([start, at]);
+      start = -1;
+    }
+  }
+  return rows;
+}
+
+/**
+ * "mydogrex" is "my", "dog" and "rex": where words fill a whole row of letters, the short ones
+ * count as well. Anywhere else three letters are more likely to be chance, and cost more.
+ */
+function settleShortWords(chars: readonly string[], matches: Segment[]): Segment[] {
+  const short: Segment[] = [];
+  const filled = new Set<number>();
+  const rows = rowsOfLetters(chars, 1);
+  // In a sentence the short words stand alone: "to be or not to be".
+  const sentence = rows.length > 1 && matches.length > 0;
+  for (const [from, to] of rows) {
+    const alone = sentence && to - from < 3 && isGap(chars[from - 1]) && isGap(chars[to]);
+    if (to - from < 5 && !alone) continue;
+    const inside = matches.filter((one) => one.start >= from && one.end <= to);
+    const small: Segment[] = [];
+    for (let start = from; start < to; start += 1) {
+      for (let end = start + 1; end <= Math.min(start + 2, to); end += 1) {
+        const token = chars.slice(start, end);
+        if (!SMALL.has(token.join("").toLowerCase())) continue;
+        const capitals = capitalisationBits(token);
+        small.push({ start, end, text: token.join(""), kind: "dictionary", bits: (end - start === 1 ? 4 : 6) + capitals, note: FOUND.words.plain[capitals > 0 ? 1 : 0], source: "words", exact: true });
+      }
+    }
+    const all = [...inside, ...small];
+    const fromLeft = new Set([from]);
+    for (let at = from; at < to; at += 1) if (fromLeft.has(at)) for (const one of all) if (one.start === at) fromLeft.add(one.end);
+    const fromRight = new Set([to]);
+    for (let at = to; at > from; at -= 1) if (fromRight.has(at)) for (const one of all) if (one.end === at) fromRight.add(one.start);
+    if (!fromLeft.has(to)) continue;
+    short.push(...small.filter((one) => fromLeft.has(one.start) && fromRight.has(one.end)));
+    for (let at = from; at < to; at += 1) filled.add(at);
+  }
+  const settled = matches.map((one) => {
+    if (one.end - one.start > SHORTEST || filled.has(one.start)) return one;
+    const open = (endsAt(chars, one.start) ? 0 : 1) + (endsAt(chars, one.end) ? 0 : 1);
+    return open === 0 ? one : { ...one, bits: one.bits + open * OPEN_SIDE_BITS };
+  });
+  return [...settled, ...short];
+}
+
+/** "correct horse battery staple" and "p.a.s.s.w.o.r.d": the same entry with something between its letters. */
+function spacedMatches(chars: readonly string[]): Segment[] {
+  const places: number[] = [];
+  chars.forEach((ch, at) => {
+    if (isLetter(ch) || isDigit(ch)) places.push(at);
+  });
+  if (places.length === chars.length) return [];
+  const squeezed = places.map((at) => chars[at]);
+  return dictionaryMatches(squeezed).flatMap((one) => {
+    const start = places[one.start];
+    const end = places[one.end - 1] + 1;
+    const gaps = end - start - (one.end - one.start);
+    if (gaps === 0 || one.end - one.start < 6 || !endsAt(chars, start) || !endsAt(chars, end)) return [];
+    // With one capital for each word, or none at all.
+    const token = chars.slice(start, end);
+    const starts = token.every((ch, at) => ch === ch.toLowerCase() || at === 0 || !isLetter(token[at - 1]));
+    const own = capitalisationBits(squeezed.slice(one.start, one.end));
+    return [{ ...one, start, end, text: token.join(""), bits: one.bits - own + (starts ? Math.min(own, 1) : own) + 1 }];
+  });
+}
+
+/** Bits a row of letters has to cost less than letters drawn at random before it is called a word. */
+const WORDLIKE_MARGIN = 2;
+/** So many bits for each letter at most in words of many languages. Letters drawn at random cost about 7 in this way. */
+const NATURAL_BITS = 4.75;
+/** Guessing programs know a few million words and names of all languages, so that is what one costs that stands on no list here. Long ones are rarer. */
+const MILLIONS_BITS = 22;
+const RARE_LENGTH = 10;
+const RARE_BITS = 2.3;
+
+/** The price of a row of letters that may be a word. Regular syllables such as "tuvorebi" are more often made up than found in a dictionary. */
+function wordlikeBits(word: string): number {
+  const own = wordBits(word);
+  const syllables = syllableBits(word);
+  if (syllables !== null) return Math.min(own, syllables);
+  return own / (word.length + 1) <= NATURAL_BITS ? Math.min(own, MILLIONS_BITS + Math.max(0, word.length - RARE_LENGTH) * RARE_BITS) : own;
+}
+
+/** Letters that follow each other the way they do in words, between places where a word can begin and end. */
+function wordlikeMatches(chars: readonly string[], words: readonly Segment[]): Segment[] {
+  const found: Segment[] = [];
+  const plain = plainLetters(chars);
+  for (const [from, to] of rowsOfLetters(chars, 4)) {
+    const places = new Set([from, to]);
+    for (let at = from + 1; at < to; at += 1) if (endsAt(chars, at)) places.add(at);
+    for (const one of words) {
+      if (one.end - one.start < 4) continue;
+      if (one.start > from && one.start < to) places.add(one.start);
+      if (one.end > from && one.end < to) places.add(one.end);
+    }
+    const sorted = [...places].sort((a, b) => a - b);
+    for (const start of sorted) {
+      for (const end of sorted) {
+        if (end - start < 4 || end - start > 24) continue;
+        const word = plain.slice(start, end).join("");
+        if (!/^[a-z]+$/.test(word)) continue;
+        const token = chars.slice(start, end);
+        const price = pricesFor(token);
+        const atRandom = token.reduce((sum, ch) => sum + price(ch), 0);
+        const bits = wordlikeBits(word) + capitalisationBits(token);
+        if (bits > atRandom - WORDLIKE_MARGIN) continue;
+        found.push({ start, end, text: token.join(""), kind: "wordlike", bits, note: "reads like a word or a name" });
+      }
+    }
+  }
+  return found;
+}
+
+/** Identifiers that say which of their bits are random. */
+function uuidMatches(chars: readonly string[]): Segment[] {
+  const text = chars.join("");
+  const version = /^[\da-f]{8}-[\da-f]{4}-([47])[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.exec(text)?.[1];
+  if (!version) return [];
+  return [{ start: 0, end: chars.length, text, kind: "random", ...(version === "4" ? { bits: 122, note: "a UUID, with 122 random bits" } : { bits: 74, note: "a UUID that begins with the time, with 74 random bits" }) }];
+}
+
 /* -------------------------------------------------------------- sequences */
 
-function sequenceMatches(chars: string[]): Segment[] {
+function sequenceMatches(chars: readonly string[]): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
   let start = 0;
@@ -246,22 +437,51 @@ function sequenceMatches(chars: string[]): Segment[] {
   return found;
 }
 
-/** The keys as they lie below each other. The first row counts twice, once with shift. */
-const KEYBOARD_ROWS: [row: number, firstColumn: number, keys: string][] = [
-  [0, -1, "`1234567890-="],
-  [0, -1, "~!@#$%^&*()_+"],
-  [1, 0, "qwertyuiop[]\\"],
-  [2, 0, "asdfghjkl;'"],
-  [3, 0, "zxcvbnm,./"],
+type Row = readonly [row: number, firstColumn: number, keys: string];
+/** The keys as they lie below each other, as they are labelled in different countries. The first row counts twice, once with shift. */
+const KEYBOARDS: readonly (readonly Row[])[] = [
+  [
+    [0, -1, "`1234567890-="],
+    [0, -1, "~!@#$%^&*()_+"],
+    [1, 0, "qwertyuiop[]\\"],
+    [2, 0, "asdfghjkl;'"],
+    [3, 0, "zxcvbnm,./"],
+  ],
+  [
+    [0, -1, "^1234567890ß"],
+    [0, -1, "°!\"§$%&/()=?"],
+    [1, 0, "qwertzuiopü+"],
+    [2, 0, "asdfghjklöä#"],
+    [3, 0, "yxcvbnm,.-"],
+  ],
+  [
+    [0, 0, "1234567890"],
+    [0, 0, "&é\"'(-è_çà)="],
+    [1, 0, "azertyuiop^$"],
+    [2, 0, "qsdfghjklmù*"],
+    [3, 0, "wxcvbn,;:!"],
+  ],
+  [
+    [0, 0, "1234567890-="],
+    [0, 0, "!\"№;%:?*()_+"],
+    [1, 0, "йцукенгшщзхъ"],
+    [2, 0, "фывапролджэ"],
+    [3, 0, "ячсмитьбю."],
+  ],
 ];
-const KEY_POSITION = new Map<string, [row: number, column: number]>();
-for (const [row, firstColumn, keys] of KEYBOARD_ROWS) [...keys].forEach((key, index) => KEY_POSITION.set(key, [row, firstColumn + index]));
-const KEY_COUNT = KEY_POSITION.size;
+const KEY_COUNT = 60;
+const POSITIONS = KEYBOARDS.map((rows) => {
+  const places = new Map<string, readonly [row: number, column: number]>();
+  for (const [row, firstColumn, keys] of rows) [...keys].forEach((key, index) => places.set(key, [row, firstColumn + index]));
+  return places;
+});
 
-function keyboardMatches(chars: string[]): Segment[] {
+const keyboardMatches = (chars: readonly string[]): Segment[] => POSITIONS.flatMap((places) => runsOnKeyboard(chars, places));
+
+function runsOnKeyboard(chars: readonly string[], places: ReadonlyMap<string, readonly [row: number, column: number]>): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
-  const at = (i: number) => KEY_POSITION.get(chars[i].toLowerCase());
+  const at = (i: number) => places.get(chars[i].toLowerCase());
   let start = 0;
   while (start < n - 3) {
     const a = at(start);
@@ -301,7 +521,7 @@ function keyboardMatches(chars: string[]): Segment[] {
 
 /* ---------------------------------------------------------------- repeats */
 
-function repeatMatches(chars: string[], blockBits: (block: string[]) => number): Segment[] {
+function repeatMatches(chars: readonly string[], blockBits: (block: string[]) => number): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
   let start = 0;
@@ -359,12 +579,12 @@ function validDayMonth(a: number, b: number): boolean {
   return (a >= 1 && a <= 31 && b >= 1 && b <= 12) || (a >= 1 && a <= 12 && b >= 1 && b <= 31);
 }
 
-function isDigits(chars: string[], from: number, to: number): boolean {
+function isDigits(chars: readonly string[], from: number, to: number): boolean {
   for (let i = from; i < to; i += 1) if (chars[i] < "0" || chars[i] > "9") return false;
   return true;
 }
 
-function dateMatches(chars: string[], referenceYear: number): Segment[] {
+function dateMatches(chars: readonly string[], referenceYear: number): Segment[] {
   const found: Segment[] = [];
   const n = chars.length;
   const num = (from: number, to: number) => Number(chars.slice(from, to).join(""));
@@ -448,13 +668,15 @@ function dateMatches(chars: string[], referenceYear: number): Segment[] {
 
 /* ------------------------------------------------------------- the search */
 
-interface Decomposition {
+interface Cover {
   segments: Segment[];
   bits: number;
 }
 
-/** The cheapest way to cover the whole password with matches and single leftover characters. */
-function cheapestCover(chars: string[], matches: Segment[], bitsPerLeftover: number): Segment[] {
+const NOTHING_FOUND = "no pattern found";
+
+/** The cheapest way to cover everything with matches and, where `price` says what they cost, single leftover characters. */
+function cheapestCover(chars: readonly string[], matches: readonly Segment[], price?: (ch: string) => number): Segment[] {
   const n = chars.length;
   const endingAt: Segment[][] = Array.from({ length: n + 1 }, () => []);
   for (const m of matches) endingAt[m.end].push(m);
@@ -463,8 +685,7 @@ function cheapestCover(chars: string[], matches: Segment[], bitsPerLeftover: num
   const via = new Array<Segment | null>(n + 1).fill(null);
   cost[0] = 0;
   for (let end = 1; end <= n; end += 1) {
-    cost[end] = cost[end - 1] + bitsPerLeftover;
-    via[end] = null;
+    if (price) cost[end] = cost[end - 1] + price(chars[end - 1]);
     for (const m of endingAt[end]) {
       const total = cost[m.start] + m.bits;
       if (total < cost[end]) {
@@ -475,66 +696,140 @@ function cheapestCover(chars: string[], matches: Segment[], bitsPerLeftover: num
   }
 
   const reversed: Segment[] = [];
+  /** Whether the piece on the right is made of leftovers too. */
+  let loose = false;
   let end = n;
   while (end > 0) {
     const m = via[end];
     if (m) {
       reversed.push(m);
+      loose = false;
       end = m.start;
-    } else {
-      const last = reversed[reversed.length - 1];
-      if (last && last.kind === "random" && last.start === end) {
-        last.start = end - 1;
-        last.text = chars[end - 1] + last.text;
-      } else {
-        reversed.push({ start: end - 1, end, text: chars[end - 1], kind: "random", bits: 0, note: "no pattern found" });
-      }
-      end -= 1;
+      continue;
     }
+    const last = reversed[reversed.length - 1];
+    const bits = price ? price(chars[end - 1]) : 0;
+    if (loose) reversed[reversed.length - 1] = { ...last, start: end - 1, text: chars[end - 1] + last.text, bits: last.bits + bits };
+    else reversed.push({ start: end - 1, end, text: chars[end - 1], kind: "random", bits, note: NOTHING_FOUND });
+    loose = true;
+    end -= 1;
   }
   return reversed.reverse();
 }
 
-function decompose(chars: string[], matches: Segment[]): Decomposition {
-  // Leftover characters are costed against the pool of the leftovers themselves, which is only
-  // known once the cover is chosen. Start from the whole password's pool and refine once.
-  let perChar = log2(poolSize(chars));
-  let segments = cheapestCover(chars, matches, perChar);
-  for (let pass = 0; pass < 2; pass += 1) {
-    const leftovers = segments.filter((s) => s.kind === "random").flatMap((s) => Array.from(s.text));
-    if (leftovers.length === 0) break;
-    const refined = log2(poolSize(leftovers));
-    if (refined === perChar) break;
-    perChar = refined;
-    segments = cheapestCover(chars, matches, perChar);
-  }
-
-  const leftovers = segments.filter((s) => s.kind === "random").flatMap((s) => Array.from(s.text));
-  const finalPerChar = leftovers.length > 0 ? log2(poolSize(leftovers)) : 0;
+/** The same filler used again, a separator between words for example, is nearly free to guess. */
+function summed(segments: readonly Segment[]): Cover {
   const seen = new Set<string>();
   let bits = 0;
-  segments = segments.map((s) => {
-    if (s.kind !== "random") {
-      bits += s.bits;
-      return s;
+  const final = segments.map((one) => {
+    if (one.kind !== "random") {
+      bits += one.bits;
+      return one;
     }
-    // The same filler used again (a separator between words, say) is nearly free to guess.
-    const repeated = seen.has(s.text);
-    seen.add(s.text);
-    const own = repeated ? 1 : Math.max(Array.from(s.text).length * finalPerChar, 1);
+    const again = seen.has(one.text);
+    seen.add(one.text);
+    const own = again ? 1 : Math.max(one.bits, 1);
     bits += own;
-    return { ...s, bits: own, note: repeated ? "the same filler as before" : "no pattern found" };
+    return { ...one, bits: own, note: again ? "the same filler as before" : one.note };
   });
-  return { segments, bits };
+  // What stands side by side without a pattern is one piece for the reader.
+  const joined: Segment[] = [];
+  for (const one of final) {
+    const last = joined.at(-1);
+    if (last?.kind === "random" && one.kind === "random") joined[joined.length - 1] = { ...last, end: one.end, text: last.text + one.text, bits: last.bits + one.bits, note: NOTHING_FOUND };
+    else joined.push(one);
+  }
+  return { segments: joined, bits };
 }
 
-let longestEntry = 0;
+/** Short pieces turn up in random characters by chance: a date in 32 hexadecimal digits means nothing. */
+const CHANCE_BITS = 4;
 
-function findMatches(chars: string[], referenceYear: number, allowRepeats: boolean): Segment[] {
-  const lists = dictionaries(effWords());
-  longestEntry ||= longestEntryLength(lists);
+/** The hyphen in "KFQP-3391-XNVB": a sign that cuts everything into blocks of one length. The last one may be shorter. */
+function separatorOf(chars: readonly string[]): string | null {
+  for (const sign of "- _.:/") {
+    const lengths = chars.join("").split(sign).map((block) => Array.from(block).length);
+    if (lengths.length > 2 && lengths[0] > 1 && lengths.at(-1)! > 0 && lengths.every((length, at) => (at < lengths.length - 1 ? length === lengths[0] : length <= lengths[0]))) return sign;
+  }
+  return null;
+}
+
+/** Such signs tell hardly anything. The first one shows the pattern. */
+const separators = (chars: readonly string[]): Segment[] => {
+  const sign = separatorOf(chars);
+  return chars.flatMap((ch, at) => (ch === sign ? [{ start: at, end: at + 1, text: ch, kind: "random" as const, bits: chars.indexOf(ch) === at ? TURN_BITS : 1, note: NOTHING_FOUND }] : []));
+};
+
+/** As if the leftovers had been drawn at random. */
+function coverByChance(chars: readonly string[], all: readonly Segment[]): Cover {
+  const cuts = separators(chars);
+  const matches = [...all.map((one) => (one.end - one.start < chars.length ? { ...one, bits: one.bits + CHANCE_BITS } : one)), ...cuts];
+  // What a leftover character costs depends on the other leftovers, and those are only known once
+  // the cover is chosen. Start from the whole password and look twice.
+  let segments = cheapestCover(chars, matches, pricesFor(chars.filter((ch) => ch !== cuts[0]?.text)));
+  for (let pass = 0; pass < 2; pass += 1) {
+    const leftovers = segments.filter((one) => one.kind === "random" && !cuts.includes(one)).flatMap((one) => Array.from(one.text));
+    if (leftovers.length === 0) break;
+    segments = cheapestCover(chars, matches, pricesFor(leftovers));
+  }
+  return summed(segments);
+}
+
+const LONGEST_FILLER = 16;
+/** What it takes to guess that something else begins here: around words, where there are habits, between characters that mean nothing, and between separators. */
+const TURN_BITS = 2;
+const FREE_TURN_BITS = 3.2;
+const BLOCK_TURN_BITS = log2(3);
+
+/** What people put around words: a digit or two, an exclamation mark at the end, a hyphen between. */
+function fillerBits(token: readonly string[], habits: boolean, turn: number): number {
+  const [first] = token;
+  const { common, size } = signOf(first);
+  if (habits && common === "digit") return token.length * log2(10) + 0.5;
+  if (habits && common === "space") return 1;
+  if (habits && common === "symbol" && token.every((ch) => ch === first)) return (first === "!" || "-_.,".includes(first) ? 2 : "?*#@$&+%/:".includes(first) ? 4 : 6) + log2(token.length);
+  return turn + token.reduce((sum, ch) => sum + log2(common ? CLASS_SIZE[common] : size) + (signOf(ch).accent ? ACCENT_BITS : 0), 0);
+}
+
+/** As if it had been put together from blocks of one kind: words with decoration around them, or "KFQP-3391-xnvb". */
+function coverByBlocks(chars: readonly string[], matches: readonly Segment[], habits: boolean): Cover {
+  const fillers: Segment[] = separators(chars);
+  const cut = fillers[0]?.text;
+  const cutAt = (at: number) => cut !== undefined && (chars[at] ?? cut) === cut;
+  const familyOf = (ch: string) => {
+    const { common, script, upper } = signOf(ch);
+    return common ?? `${script}${upper}`;
+  };
+  for (let start = 0; start < chars.length; start += 1) {
+    for (let end = start + 1; end <= Math.min(chars.length, start + LONGEST_FILLER) && familyOf(chars[end - 1]) === familyOf(chars[start]); end += 1) {
+      const token = chars.slice(start, end);
+      const turn = habits ? TURN_BITS : cutAt(start - 1) && cutAt(end) ? BLOCK_TURN_BITS : FREE_TURN_BITS;
+      fillers.push({ start, end, text: token.join(""), kind: "random", bits: fillerBits(token, habits, turn), note: NOTHING_FOUND });
+    }
+  }
+  return summed(cheapestCover(chars, [...matches, ...fillers]));
+}
+
+/** Whether at least half of it was recognised, so that somebody seems to have made it up. */
+function isMadeUp({ segments }: Cover, length: number): boolean {
+  const known = segments.filter((one) => one.kind !== "random");
+  const total = known.reduce((sum, one) => sum + one.end - one.start, 0);
+  return total === length || (total * 2 >= length && known.some((one) => one.end - one.start >= 4));
+}
+
+function decompose(chars: readonly string[], matches: readonly Segment[]): Cover {
+  const habits = coverByBlocks(chars, matches, true);
+  const covers = [coverByChance(chars, matches), coverByBlocks(chars, matches, false), ...(isMadeUp(habits, chars.length) ? [habits] : [])];
+  return covers.reduce((best, one) => (one.bits < best.bits ? one : best));
+}
+
+function findMatches(chars: readonly string[], referenceYear: number, allowRepeats: boolean): Segment[] {
+  const listed = dictionaryMatches(chars);
   const matches = [
-    ...dictionaryMatches(chars, lists, longestEntry),
+    ...settleShortWords(chars, listed),
+    ...spacedMatches(chars),
+    ...wordlikeMatches(chars, listed),
+    ...uuidMatches(chars),
     ...sequenceMatches(chars),
     ...keyboardMatches(chars),
     ...dateMatches(chars, referenceYear),
@@ -545,11 +840,8 @@ function findMatches(chars: string[], referenceYear: number, allowRepeats: boole
         // The repeated unit is costed with and without repeats inside it, whichever is cheaper:
         // "aaaaaaaaaaaaaaaaaaaaab" typed twice is not 44 random characters.
         block.length === 1
-          ? log2(CLASS_SIZE[classOf(block[0])])
-          : Math.min(
-              decompose(block, findMatches(block, referenceYear, false)).bits,
-              decompose(block, findMatches(block, referenceYear, true)).bits,
-            ),
+          ? pricesFor(block)(block[0])
+          : Math.min(decompose(block, findMatches(block, referenceYear, false)).bits, decompose(block, findMatches(block, referenceYear, true)).bits),
       ),
     );
   }
@@ -558,18 +850,24 @@ function findMatches(chars: string[], referenceYear: number, allowRepeats: boole
 
 /* --------------------------------------------------------------- feedback */
 
-function feedback(chars: string[], segments: Segment[], bits: number): { warnings: string[]; suggestions: string[] } {
+function feedback(chars: readonly string[], segments: readonly Segment[], bits: number): { warnings: string[]; suggestions: string[] } {
   const warnings: string[] = [];
   const suggestions: string[] = [];
   const has = (kind: SegmentKind) => segments.some((s) => s.kind === kind);
   const whole = segments.length === 1 ? segments[0] : null;
 
   if (whole?.source === "passwords") {
-    warnings.push("This is one of the most common passwords. Guessing programs try it within the first few hundred attempts.");
+    warnings.push(
+      whole.exact
+        ? "This is one of the most common passwords. Guessing programs try it right at the start."
+        : "This is one of the most common passwords with small changes. Guessing programs try such changes right away.",
+    );
   } else if (segments.some((s) => s.source === "passwords")) {
     warnings.push("It contains a very common password. Adding characters around one barely helps.");
   }
-  if (whole?.kind === "dictionary" && whole.source !== "passwords") warnings.push("A single word or name, even with capitals or swapped letters, is among the first things tried.");
+  if (segments.some((s) => s.source === "phrases")) warnings.push("Well-known phrases are on the lists of guessing programs, with and without spaces.");
+  else if (whole?.kind === "dictionary" && whole.source !== "passwords") warnings.push("A single word or name, even with capitals or swapped letters, is among the first things tried.");
+  if (has("wordlike")) warnings.push("A part of it reads like a word or a name. Guessing programs know millions of them.");
   if (has("keyboard")) warnings.push("Runs of neighbouring keys such as “qwerty” or “asdf” are well known to guessing programs.");
   if (has("sequence")) warnings.push("Counting sequences such as “abc” or “1234” add almost nothing.");
   if (has("repeat")) warnings.push("Repeated characters or repeated blocks add very little.");

@@ -7,3 +7,6 @@ export const LIMITS = {
   bytes: { min: 8, max: 128 },
   token: { min: 16, max: 128 },
 } as const;
+
+/** The strength check looks at this many characters. */
+export const MAX_ANALYSED_LENGTH = 256;

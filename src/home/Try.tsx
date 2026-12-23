@@ -12,14 +12,17 @@ import { PasswordField } from "@/bench/PasswordField";
 import { Powers } from "@/bench/Powers";
 import { FIRST_SAMPLE, Samples, useTyped } from "@/bench/Samples";
 import { RatingWord } from "@/bench/Strength";
-import { handTyped } from "@/bench/visit";
+import { handTyped, madeHere } from "@/bench/visit";
 
 /** One's own password on the same bench: what is easy to guess hardly leaves a mark. */
 export function Try() {
   const lang = useLocale();
   const { value, reveal, setReveal, type, pick } = useTyped(() => FIRST_SAMPLE);
   const analysis = useMemo(() => analyzePassword(value), [value]);
-  const [, , fast] = crackEstimates(analysis.bits, lang);
+  // What was made here is not estimated: the generator knows how it was made.
+  const exact = madeHere(value);
+  const bits = exact ?? analysis.bits;
+  const [, , fast] = crackEstimates(bits, lang);
 
   return (
     <section className="try mat" aria-labelledby="try">
@@ -33,13 +36,14 @@ export function Try() {
           <Samples value={value} onPick={pick} />
         </div>
       </div>
-      <CheckKey analysis={analysis} reveal={reveal} />
+      <CheckKey analysis={analysis} bits={bits} reveal={reveal} />
       {analysis.length > 0 ? (
         <div className="mat-inner try-result">
           <div>
-            <RatingWord bits={analysis.bits} testId="try-word" />
+            <RatingWord bits={bits} testId="try-word" />
             <p translate="no">
-              ≈ {formatBits(analysis.bits, lang)} {bitUnit(analysis.bits, lang)}
+              {exact === null ? "≈ " : ""}
+              {formatBits(bits, lang)} {bitUnit(bits, lang)}
             </p>
             <p translate="no">
               <Powers text={t("With a stolen database and a fast hash it lasts: {time}", { time: fast.text })} />

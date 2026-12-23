@@ -5,10 +5,11 @@ import Link from "next/link";
 import { useState } from "react";
 import { type Piece, textOf } from "@/engine/plan";
 import { cryptoRng } from "@/engine/random";
-import { DEFAULT_SETTINGS, loadSettings } from "@/engine/settings";
+import { DEFAULT_SETTINGS } from "@/engine/settings";
 import { planEnv } from "@/engine/secrets";
 import { t } from "@/i18n";
 import { copySecret } from "@/bench/clipboard";
+import { loadSettings } from "@/bench/remembered";
 import { useAlive } from "@/bench/useAlive";
 
 const { env } = DEFAULT_SETTINGS.secret;
@@ -49,7 +50,7 @@ function EnvSheet({ alive }: { alive: boolean }) {
           <span>Copy</span>
         </button>
       </figcaption>
-      <pre dir="ltr" translate="no" data-user-content="" tabIndex={0} aria-label={t("Example of a file with secrets")}>
+      <pre dir="ltr" translate="no" data-user-content="" data-secret="" tabIndex={0} aria-label={t("Example of a file with secrets")}>
         {pieces
           ? pieces.map((piece, index) => (piece.kind === "fixed" ? <b key={index}>{piece.text}</b> : <span key={index}>{piece.text}</span>))
           : env.map((line, index) => (

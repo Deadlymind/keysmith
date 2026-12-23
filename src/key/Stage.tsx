@@ -149,7 +149,7 @@ function copyInOneLine(event: ClipboardEvent) {
 /** The key on the bench, drawn once for large screens and once for phones. CSS shows the right one. */
 export function Stage(props: StageProps) {
   return (
-    <div className="stage" dir="ltr" onCopy={copyInOneLine}>
+    <div className="stage" dir="ltr" data-secret="" onCopy={copyInOneLine}>
       <Drawing size="wide" {...props} />
       <Drawing size="slim" {...props} />
     </div>

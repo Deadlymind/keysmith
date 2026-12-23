@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { bech32 } from "./encode";
-import { ageFiles, clamped, cleanComment, makePair, sshFiles, wireguardFiles } from "./pairs";
+import { ageFiles, clamped, cleanComment, makePair, privateKeyIn, sshFiles, wireguardFiles } from "./pairs";
 
 const bytes = (text: string) => new Uint8Array(Buffer.from(text, "hex"));
 /** The public key that Node derives from a private one. */
@@ -52,6 +52,15 @@ describe("SSH keys", () => {
     } finally {
       rmSync(folder, { recursive: true, force: true });
     }
+  });
+
+  it("finds the private key also where the browser writes the public one behind it", () => {
+    // The second example of RFC 8410 (10.3): its last 32 bytes are the public key.
+    const file = new Uint8Array(Buffer.from("MHICAQEwBQYDK2VwBCIEINTuctv5E1hK1bbY8fdp+K06/nwoy/HU++CXqI9EdVhCoB8wHQYKKoZIhvcNAQkJFDEPDA1DdXJkbGUgQ2hhaXJzgSEAGb9ECWmEzf6FQbrBZ9w7lshQhqowtrbLDFw4rXAxZuE=", "base64"));
+    const key = privateKeyIn(file);
+    expect(Buffer.from(key).toString("hex")).toBe("d4ee72dbf913584ad5b6d8f1f769f8ad3afe7c28cbf1d4fbe097a88f44755842");
+    expect(publicOf(key, "Ed25519")).toEqual(file.slice(-32));
+    expect(() => privateKeyIn(new Uint8Array(60))).toThrow();
   });
 
   it("keeps the comment on one line", () => {

@@ -91,7 +91,7 @@ export function PasswordSettings({ options, onChange }: { options: PasswordOptio
       <section className="panel" aria-labelledby="own-rules">
         <h2 id="own-rules">Rules</h2>
         <Bolt label="Exclude look-alike characters" hint={<WithSigns message="Leaves out {symbols}, which are easy to misread." signs={LOOKALIKES} />} checked={options.excludeLookalikes} onChange={(excludeLookalikes) => set({ excludeLookalikes })} />
-        <Bolt label="At least one of each selected set" hint="For sites that insist on a letter, a digit and a symbol." checked={options.requireEach} onChange={(requireEach) => set({ requireEach })} />
+        <Bolt label="At least one of each selected set" hint="For sites that insist on a letter, a digit and a symbol. Where they stand is left to chance." checked={options.requireEach} onChange={(requireEach) => set({ requireEach })} />
         <Bolt label="No repeated characters" hint="Every character appears at most once." checked={options.noRepeats} onChange={(noRepeats) => set({ noRepeats })} />
       </section>
     </>

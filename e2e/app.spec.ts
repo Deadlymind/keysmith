@@ -8,6 +8,7 @@ import { parseEnv } from "node:util";
 import AxeBuilder from "@axe-core/playwright";
 import { type Download, expect, type Locator, type Page, test } from "@playwright/test";
 import { overflow, settle, shoot, sizes, watch } from "./site";
+import { traces } from "./traces";
 
 // What cannot be pressed is reported with the reason, not after a minute without one.
 test.use({ actionTimeout: 15_000 });
@@ -130,7 +131,7 @@ test("cuts a key, changes it, takes it back, saves it and keeps only the setting
   await dock(page).getByRole("button", { name: /^Copy/ }).click();
   await expect(page.locator(".k-toast")).toContainText("Copied to clipboard");
   expect(await clipboard(page)).toBe(plain);
-  await expect(page.locator(".clipboard-bar")).toContainText(/Clipboard will be cleared in \d+ s/);
+  await expect(page.locator(".clipboard-bar")).toContainText(/Clears the clipboard in \d+ s, or later when you are back/);
   await settle(page, 400);
   await shoot(page, "generator-copied");
 
@@ -275,6 +276,20 @@ test("opens its drawers", async ({ page }) => {
   await expect(page.getByTestId("bulk-count")).toContainText("500 generated");
   const table = await contents(await saving(page, () => page.getByRole("button", { name: "Save .csv" }).click()));
   expect(table.trim().split("\r\n")).toHaveLength(501);
+  // Among 500 with "=", "+", "-" and "@" some begin with one of them, and a spreadsheet reads a formula.
+  await expect(drawers).toContainText("A spreadsheet changes them when it opens the .csv file");
+  // The list stays as it is when the settings change, and says so.
+  const list = page.getByLabel("Generated list");
+  const made = await list.inputValue();
+  await expect(list).toHaveAttribute("autocomplete", "off");
+  await expect(drawers).not.toContainText("You have changed the settings since");
+  await page.locator(".plate").filter({ hasText: "Digits" }).click();
+  await expect(drawers).toContainText("You have changed the settings since");
+  await page.getByRole("tab", { name: "Session history" }).click();
+  await page.getByRole("tab", { name: "Bulk generate" }).click();
+  await expect(list).toHaveValue(made);
+  await page.keyboard.press("ControlOrMeta+z");
+  await expect(drawers).not.toContainText("You have changed the settings since");
   // At the end of the page neither the message nor the footer lies under the dock.
   await scrollPage(page, 100_000);
   await settle(page, 400);
@@ -290,6 +305,10 @@ test("opens its drawers", async ({ page }) => {
   await shoot(page, "drawer-wifi");
   const picture = await contents(await saving(page, () => page.getByRole("button", { name: "Save SVG" }).click()));
   expect(picture).toContain("<svg");
+  await expect(page.locator(".k-toast")).toContainText("Whoever sees it can join the network");
+  await page.getByRole("tab", { name: "Read it out" }).click();
+  await page.getByRole("tab", { name: "Wi-Fi card" }).click();
+  await expect(page.getByLabel("Name of the network")).toHaveValue("Pretty Fly for a Wi-Fi");
   // The code is the password for everyone who holds a phone up to it.
   await dock(page).getByRole("button", { name: "Hide the password" }).click();
   await expect(code).toHaveCount(0);
@@ -419,12 +438,109 @@ test("gives the whole key to people who copy with their own keys", async ({ page
   expect(await copied("slim")).toBe(await secretOf(page));
 });
 
+test("clears the clipboard after a copy by hand too, but not what came after it", async ({ page }) => {
+  await open(page);
+  await page.getByLabel("Clear clipboard after copying").selectOption({ label: "15 seconds" });
+  await scrollPage(page, 0);
+  const text = await secretOf(page);
+  const bar = page.locator(".clipboard-bar");
+  const copyKey = async () => {
+    await page.locator('.drawing[data-size="wide"] .standing').click();
+    await page.keyboard.press("ControlOrMeta+c");
+    expect(await clipboard(page)).toBe(text);
+    await expect(bar).toContainText(/Clears the clipboard in \d+ s/);
+  };
+  await copyKey();
+  // Something else from this page takes its place, and nobody wants that erased.
+  await page.getByRole("heading", { level: 1 }).dblclick({ position: { x: 24, y: 24 } });
+  await page.keyboard.press("ControlOrMeta+c");
+  expect((await clipboard(page)).trim()).toBe("Password");
+  await expect(bar).toHaveCount(0);
+  await copyKey();
+  await expect(page.locator(".k-toast")).toContainText("Clipboard cleared", { timeout: 25_000 });
+  expect(await clipboard(page)).toBe("");
+  await expect(bar).toHaveCount(0);
+});
+
+/** Keysmith in a browser like Firefox and Safari: no such permission to ask about, and nothing is written without a click. */
+async function clearsWithNextClick(page: Page, press: (part: Locator) => Promise<void>) {
+  await page.addInitScript(() => {
+    navigator.permissions.query = () => Promise.reject(new TypeError("no such permission"));
+    const write = navigator.clipboard.writeText.bind(navigator.clipboard);
+    navigator.clipboard.writeText = (text) => (navigator.userActivation.isActive ? write(text) : Promise.reject(new DOMException("no click", "NotAllowedError")));
+    const command = document.execCommand.bind(document);
+    document.execCommand = (name) => navigator.userActivation.isActive && command(name);
+  });
+  await open(page);
+  await page.getByLabel("Clear clipboard after copying").selectOption({ label: "15 seconds" });
+  const text = await secretOf(page);
+  await press(dock(page).getByRole("button", { name: /^Copy/ }));
+  const bar = page.locator(".clipboard-bar");
+  await expect(bar).toContainText(/After \d+ s, your next click on this page clears the clipboard/);
+  await expect(bar).toContainText("Time is up. Your browser only allows this after a click", { timeout: 25_000 });
+  expect(await clipboard(page)).toBe(text);
+  await press(page.getByRole("heading", { name: "Rules", exact: true }));
+  await expect(page.locator(".k-toast")).toContainText("Clipboard cleared");
+  await expect(bar).toHaveCount(0);
+  expect(await clipboard(page)).toBe("");
+}
+
+test("says beforehand when the browser waits for a click to clear the clipboard", async ({ page }) => {
+  await clearsWithNextClick(page, (part) => part.click());
+});
+
+test("leaves nothing behind when a tab is closed in the middle of the work", async ({ page, context }) => {
+  await open(page);
+  const secrets = [await secretOf(page)];
+  await take(page, "Passphrase");
+  secrets.push(await secretOf(page));
+  await take(page, "Secrets for code");
+  secrets.push(await secretOf(page));
+  await take(page, "Password");
+  // A password pasted into the wrong field. Only its last sign is a symbol.
+  await page.locator(".symbol-set input").fill("meinPasswort77!");
+  secrets.push("meinPasswort77", await secretOf(page));
+  await page.getByRole("tab", { name: "Bulk generate" }).click();
+  await page.getByLabel("How many").fill("5");
+  await page.getByLabel("How many").press("Enter");
+  secrets.push(...(await page.getByLabel("Generated list").inputValue()).split("\n"));
+  await page.getByRole("tab", { name: "Wi-Fi card" }).click();
+  await page.getByLabel("Name of the network").fill("Zum wilden Router");
+  secrets.push("Zum wilden Router");
+  await dock(page).getByRole("button", { name: /^Copy/ }).click();
+  await page.locator(".hook").filter({ hasText: "Check a password" }).click();
+  await page.getByLabel("Password to check").fill("Tr0ub4dor&3 aus dem Tresor");
+  await page.getByRole("button", { name: "Show what you typed" }).click();
+  secrets.push("Tr0ub4dor");
+  expect(secrets.filter((one) => one.length < 8)).toEqual([]);
+  const found = (where: Page) => traces(where, secrets);
+  // In the middle of the work, seen from another tab, after the tab was left, and back in it.
+  expect(await found(page)).toEqual([]);
+  const beside = await context.newPage();
+  await beside.goto("/faq/");
+  await settle(beside);
+  expect(await found(beside)).toEqual([]);
+  await page.goto("about:blank");
+  await beside.waitForTimeout(500);
+  expect(await found(beside)).toEqual([]);
+  await page.goto("/privacy/");
+  await settle(page);
+  expect(await found(page)).toEqual([]);
+  // The way back opens the check, empty.
+  await page.goBack();
+  await page.goBack();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check a password");
+  await expect(page.getByLabel("Password to check")).toHaveValue("");
+});
+
 test("checks a password without keeping it", async ({ page }) => {
   const problems = watch(page);
   await open(page);
   const before = await secretOf(page);
+  const exact = (await page.getByTestId("bits").filter({ visible: true }).textContent()) ?? "";
   await page.locator(".hook").filter({ hasText: "Check a password" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Check a password");
+  await expect(page).toHaveTitle("Check a password · Keysmith");
   await expect(page.getByTestId("checker-empty")).toBeVisible();
   await shoot(page, "check-empty");
   const field = page.getByLabel("Password to check");
@@ -432,6 +548,8 @@ test("checks a password without keeping it", async ({ page }) => {
   await expect(page.getByTestId("checker-segments")).toContainText("Hidden");
   await page.getByRole("button", { name: "Show what you typed" }).click();
   await expect(page.getByTestId("checker-segments")).toContainText("qwerty");
+  // The result stands beside the field too: on many screens the large one is further down.
+  await expect(page.getByTestId("check-word")).toContainText(/^\S.* ≈ [\d.]+ bits$/);
   await settle(page, 300);
   await shoot(page, "check-typed");
   expect(await serious(page)).toEqual([]);
@@ -440,9 +558,34 @@ test("checks a password without keeping it", async ({ page }) => {
   // The key on the bench is still there, the typed one is not.
   await take(page, "Password");
   await expect.poll(() => secretOf(page)).toBe(before);
+  await expect(page).toHaveTitle("Password, passphrase and PIN generator · Keysmith");
   await page.locator(".hook").filter({ hasText: "Check a password" }).click();
   await expect(field).toHaveValue("");
+  // The key of the bench is no riddle: the figure is the one of the generator.
+  await field.fill(before);
+  await expect(page.getByTestId("made-here")).toBeVisible();
+  await expect(page.getByTestId("bits").filter({ visible: true })).toHaveText(exact);
+  await expect(page.getByTestId("check-word")).not.toContainText("≈");
+  await field.fill(`${before}x`);
+  await expect(page.getByTestId("made-here")).toHaveCount(0);
+  await expect(page.getByTestId("check-word")).toContainText("≈");
   expect(problems).toEqual([]);
+});
+
+test("gives the check a title of its own, however people get there", async ({ page }) => {
+  const [check, generator] = ["Check a password · Keysmith", "Password, passphrase and PIN generator · Keysmith"];
+  await open(page, "/");
+  await page.locator("a[href='/generator/?tab=check']").filter({ visible: true }).first().click();
+  await expect(page).toHaveTitle(check);
+  await take(page, "PIN");
+  await expect(page).toHaveTitle(generator);
+  await page.goBack();
+  await expect(page).toHaveTitle(check);
+  await page.locator("a[href='/faq/']").filter({ visible: true }).first().click();
+  await expect(page).toHaveURL(/\/faq\/$/);
+  await expect(page).not.toHaveTitle(/Check a password|PIN generator/);
+  await page.goto("/generator/?tab=check");
+  await expect(page).toHaveTitle(check);
 });
 
 test("works by keyboard from the home page to the generator", async ({ page }) => {
@@ -642,6 +785,10 @@ test.describe("on a phone", () => {
     expect(problems).toEqual([]);
   });
 
+  test("clears the clipboard with a finger too", async ({ page }) => {
+    await clearsWithNextClick(page, (part) => part.tap());
+  });
+
   test("fits a narrow phone", async ({ page }) => {
     await page.setViewportSize({ width: 360, height: 740 });
     for (const [address, name] of [["/", "narrow-home"], ["/generator/", "narrow-generator"], ["/generator/?make=ssh", "narrow-ssh"], ["/generator/?tab=check", "narrow-check"]]) {
@@ -651,6 +798,26 @@ test.describe("on a phone", () => {
       expect(await overflow(page), address).toEqual([]);
     }
   });
+});
+
+test("keeps the name whole and the chosen key in sight on the smallest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  for (const lang of ["en", "de", "ar", "ru"]) {
+    await page.goto(`/generator/?tab=check&lang=${lang}`);
+    await expect(page.locator("html")).toHaveAttribute("lang", lang);
+    await settle(page, 600);
+    const { x, width } = (await page.locator(".hook[aria-current]").boundingBox()) ?? { x: -1, width: 0 };
+    expect(x, lang).toBeGreaterThanOrEqual(0);
+    expect(x + width, lang).toBeLessThanOrEqual(320);
+    const lines = await page.locator(".brand").evaluate((name) => {
+      const range = document.createRange();
+      range.selectNodeContents(name.lastChild ?? name);
+      return range.getClientRects().length;
+    });
+    expect(lines, lang).toBe(1);
+    expect(await overflow(page), lang).toEqual([]);
+    if (lang === "ar") await shoot(page, "smallest-check-ar");
+  }
 });
 
 test("says so when a page does not exist", async ({ page }) => {

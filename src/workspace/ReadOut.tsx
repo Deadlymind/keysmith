@@ -92,7 +92,7 @@ export function ReadOut({ pieces, reveal, onReveal }: { pieces: readonly Piece[]
   };
 
   const list = (
-    <ol className="spelled" data-words={words || undefined} translate="no" data-user-content="" dir="ltr">
+    <ol className="spelled" data-words={words || undefined} translate="no" data-user-content="" data-secret="" dir="ltr">
       {tiles.map((tile, index) => (
         <li key={index} data-kind={tile.kind}>
           <b>
