@@ -203,3 +203,12 @@ html:not([lang="en"]) [data-slot="select-trigger"] [data-slot="select-value"] {
     font-size: 1.7rem;
   }
 }
+
+/* The two tabs above the generator stay inside their bar. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) [data-slot="tabs-list"]:not(.grid) > [data-slot="tabs-trigger"] {
+    gap: 4px;
+    padding-inline: 3px;
+    font-size: 12.5px;
+  }
+}
