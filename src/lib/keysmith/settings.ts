@@ -2,6 +2,7 @@ import {
   DEFAULT_SYMBOLS,
   LIMITS,
   SEPARATORS,
+  parseSymbolSet,
   planPassphrase,
   planPassword,
   planPin,
@@ -124,10 +125,21 @@ export function sanitizeSettings(input: unknown): Settings {
   };
 }
 
+/** Somebody may paste a whole password into the field for symbols. Only the symbols in it are saved. */
+const symbolsOnly = (settings: Settings): Settings => ({
+  ...settings,
+  password: { ...settings.password, symbolSet: parseSymbolSet(settings.password.symbolSet).join("") },
+});
+
 export function loadSettings(): Settings {
   try {
     const stored = window.localStorage.getItem(STORAGE_KEY);
-    return stored ? sanitizeSettings(JSON.parse(stored)) : DEFAULT_SETTINGS;
+    if (!stored) return DEFAULT_SETTINGS;
+    const asTyped = sanitizeSettings(JSON.parse(stored));
+    const settings = symbolsOnly(asTyped);
+    // Earlier versions saved the field as it was typed. That text goes now.
+    if (settings.password.symbolSet !== asTyped.password.symbolSet) saveSettings(settings);
+    return settings;
   } catch {
     return DEFAULT_SETTINGS;
   }
@@ -135,7 +147,7 @@ export function loadSettings(): Settings {
 
 export function saveSettings(settings: Settings): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(symbolsOnly(settings)));
   } catch {
     // Storage can be full or blocked (private mode). The app works without it.
   }
