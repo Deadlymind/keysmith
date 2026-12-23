@@ -1023,8 +1023,12 @@ body:has(:not([hidden]) > .dock) .bottom {
   }
 }
 @media (max-width: 350px) {
-  .plate-name {
+  .plate-name,
+  .drawer-fronts span {
     font-size: 14px;
+  }
+  .drawer-fronts button {
+    padding-inline: 4px;
   }
   .habits .field {
     grid-template-columns: minmax(0, 1fr);
