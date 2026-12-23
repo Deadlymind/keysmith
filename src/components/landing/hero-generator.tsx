@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowRight, Check, Copy, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { copySecret } from "@/components/tool/clipboard";
+import { loadSettings } from "@/lib/keysmith/settings";
 import { SecretText } from "@/components/tool/secret-text";
 import { useClientReady } from "@/components/tool/use-client-ready";
 import { planPassphrase, planPassword, DEFAULT_SYMBOLS, type Plan } from "@/lib/keysmith/generate";
@@ -64,7 +65,7 @@ function Live() {
               translate="no"
               aria-label={t(`Copy this ${sample.id}`)}
               onClick={async () => {
-                if (await copySecret(values[i], 0)) setCopied(sample.id);
+                if (await copySecret(values[i], loadSettings().clipboardClearSeconds)) setCopied(sample.id);
               }}
             >
               {copied === sample.id ? <Check /> : <Copy />}
