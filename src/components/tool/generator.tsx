@@ -214,7 +214,8 @@ export function Generator({ active }: { active: boolean }) {
                 onClick={copyCurrent}
                 disabled={shown.value === null}
                 aria-keyshortcuts="C"
-                className="min-w-28 flex-1 bg-brand text-brand-foreground hover:bg-brand/85 sm:flex-none"
+                // language.css takes the least width of buttons away in other languages. This one needs it.
+                className="min-w-28! flex-1 bg-brand text-brand-foreground hover:bg-brand/85 sm:flex-none"
               >
                 {justCopied ? <Check /> : <Copy />} {justCopied ? "Copied" : "Copy"}
                 <kbd className="ml-1 hidden rounded border border-brand-foreground/25 px-1.5 font-mono text-[11px] sm:inline">C</kbd>
