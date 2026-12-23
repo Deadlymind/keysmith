@@ -440,7 +440,7 @@
 }
 /* The card in its holder, and the pull below it. */
 .drawer-fronts span {
-  min-width: 9.5em;
+  min-width: min(9.5em, 100%);
   padding: 7px 14px;
   border: 1.5px solid var(--edge);
   border-radius: 2px;
