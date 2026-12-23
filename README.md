@@ -4,6 +4,10 @@
 
 A free password and passphrase generator that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: every secret is generated on the user's device with `crypto.getRandomValues`, and nothing a user generates or types is sent anywhere.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/keysmith/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 - **Random passwords**: 4 to 128 characters. Toggles for lowercase, uppercase, digits and symbols, an editable symbol set (with presets), "exclude look-alike characters" (`0 O o 1 l I |`), "at least one of each selected set" and "no repeated characters". Settings that cannot work (for example 30 different characters from a pool of 24) are explained instead of silently changed.
