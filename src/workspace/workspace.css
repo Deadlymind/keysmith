@@ -998,3 +998,35 @@ body:has(:not([hidden]) > .dock) .bottom {
     border: 0.5mm solid #000;
   }
 }
+
+/* Phones: the plate gives its whole width to the name, so that “Kleinbuchstaben” stays in one piece. */
+@media (max-width: 620px) {
+  .plate {
+    padding-inline: 11px;
+  }
+  .plate-sample {
+    grid-column: 1;
+  }
+  .plate-size {
+    grid-area: 1 / 2;
+    align-self: start;
+  }
+  .plate-name {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+  .drawer-fronts span {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 4px;
+    font-size: 15px;
+  }
+}
+@media (max-width: 350px) {
+  .plate-name {
+    font-size: 14px;
+  }
+  .habits .field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

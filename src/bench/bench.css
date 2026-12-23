@@ -635,3 +635,13 @@
 .clipboard-bar > span {
   font-variant-numeric: tabular-nums;
 }
+
+/* The smallest phones: three hooks beside each other, each with its word in one piece. */
+@media (max-width: 350px) {
+  .hook {
+    padding-inline: 5px;
+  }
+  .hook-name {
+    font-size: 14px;
+  }
+}
