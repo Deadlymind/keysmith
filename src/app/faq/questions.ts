@@ -27,7 +27,7 @@ export const subjects: { id: string; title: string; questions: Question[] }[] = 
       },
       {
         q: "What does the clipboard auto-clear do?",
-        a: "After you copy a password, Keysmith can empty the clipboard after 15 seconds to 2 minutes, so the password does not stay there indefinitely. Browsers only let the tab in front do that, and some (Firefox and Safari) only with a click or key press. So it happens when you are back on the tab, or with your next click in it. If you close the tab before, the password stays in the clipboard. If you have copied something else since, press \"Keep it\", because whatever is in the clipboard is erased. Clipboard history tools, such as the one built into Windows, keep their own copies that a web page cannot remove.",
+        a: "After you copy a password, Keysmith can empty the clipboard after 15 seconds to 2 minutes, so the password does not stay there indefinitely. Browsers only let the tab in front do that, and some (Firefox and Safari) only with a click or key press. So if you have gone to another tab, it happens when you come back, and in those browsers with your next click. If you close the tab before, the password stays in the clipboard. If you have copied something else since, press \"Keep it\", because whatever is in the clipboard is erased. Clipboard history tools, such as the one built into Windows, keep their own copies that a web page cannot remove.",
       },
     ],
   },

@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { analyzePassword } from "./analyze";
 import { effWords } from "./eff-wordlist";
-import { ready } from "./plan.testing";
 import { createRng } from "./random";
 import { DEFAULT_SETTINGS, planFor, type Settings } from "./settings";
 import { rateBits } from "./strength";
@@ -178,7 +177,8 @@ describe("password checker", () => {
       ["a UUID", set({ mode: "secret", secret: { ...secret, kind: "uuid" } }), 0.1],
     ];
     it.each(cases)("%s", (_, settings, above) => {
-      const plan = ready(planFor(settings));
+      const plan = planFor(settings);
+      if (!plan?.ok) throw new Error("these settings make nothing");
       const rng = seeded();
       const found = Array.from({ length: 60 }, () => bits(plan.generate(rng))).sort((a, b) => a - b);
       // Never far above what it is, and in the middle not far below either. Chance makes a word now and then.

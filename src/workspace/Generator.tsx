@@ -128,7 +128,7 @@ export function Generator({ bench, alive, active, wish, onCheck }: { bench: Benc
         <div className="habits">
           <Select
             label="Clear clipboard after copying"
-            hint="Leave this tab open for it. A page can only clear the clipboard while you look at it, and some browsers wait for a click. Whatever is in the clipboard then is erased."
+            hint="Leave this tab open until then. A page can only clear the clipboard while you look at it, and some browsers wait for a click. Whatever is in the clipboard at that moment is erased."
             value={String(habits.clipboardClearSeconds)}
             options={clearChoices}
             onChange={(seconds) => bench.setHabits({ clipboardClearSeconds: Number(seconds) })}

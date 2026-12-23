@@ -55,7 +55,7 @@ export default function PrivacyPage() {
           Keysmith copies a password or list to the clipboard only when you ask it to. If you want, it empties the clipboard after the time you chose. A web page can only do that while you look at it, so it happens then or as soon as you are back on the tab, and some browsers wait for a click. If you close the tab before, the password stays in the clipboard.
         </p>
         <p>
-          Whatever is in the clipboard at that moment is erased. Keysmith looks whether you have copied something else in the meantime only if your browser already permits reading without asking. It never asks for that permission.
+          Whatever is in the clipboard at that moment is erased, even if you copied it later. Only where your browser already lets this page read the clipboard does Keysmith look first and leave other things alone. It never asks for that permission.
         </p>
         <p>Clipboard history features of your operating system or other apps may keep their own copy of what you copy. A web page cannot remove those.</p>
       </Part>
