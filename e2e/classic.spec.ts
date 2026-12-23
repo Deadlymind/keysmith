@@ -141,3 +141,16 @@ test("a password copied on the classic home page leaves the clipboard again, as 
   await expect.poll(clipboard, { timeout: 45_000 }).toMatch(/^ ?$/);
   expect(faults).toEqual([]);
 });
+
+test("the copy button of the classic design stays wide on a phone, whatever the language", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const copy = page.locator('[aria-keyshortcuts="C"]');
+  for (const language of ["es", "it", "pt", "ru"]) {
+    await open(page, `/generator/?lang=${language}`, "classic");
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(copy).not.toHaveText("Copy");
+    const { width = 0, height = 0 } = (await copy.boundingBox()) ?? {};
+    expect(width, language).toBeGreaterThan(110);
+    expect(height, language).toBeLessThan(48);
+  }
+});
