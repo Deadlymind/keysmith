@@ -114,3 +114,18 @@ test("no password goes from one design to the other", async ({ page, context }) 
   const forms = secrets.flatMap((secret) => [secret, encodeURI(secret), encodeURIComponent(secret), secret.replaceAll(" ", "+")]);
   expect(sent.filter((request) => forms.some((form) => request.includes(form)))).toEqual([]);
 });
+
+test("the classic design saves the symbols of what somebody pastes there, not the password", async ({ page }) => {
+  const saved = async () => (await stored(page))["local keysmith:settings:v1"] ?? "";
+  const symbols = page.getByRole("textbox", { name: "Symbols to use" });
+  await open(page, "/generator/", "classic");
+  await symbols.fill("Tiger-Enten-Club#9");
+  await expect.poll(saved).toContain('"symbolSet":"-#"');
+  expect(await saved()).not.toContain("Tiger");
+  // Earlier versions saved the whole text. It goes at the next visit.
+  await page.evaluate(() => localStorage.setItem("keysmith:settings:v1", (localStorage.getItem("keysmith:settings:v1") ?? "").replace('"-#"', '"hunter2!"')));
+  await page.reload();
+  await expect(symbols).toHaveValue("!");
+  expect(await saved()).toContain('"symbolSet":"!"');
+  expect(await saved()).not.toContain("hunter");
+});
