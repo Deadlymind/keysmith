@@ -129,3 +129,15 @@ test("the classic design saves the symbols of what somebody pastes there, not th
   expect(await saved()).toContain('"symbolSet":"!"');
   expect(await saved()).not.toContain("hunter");
 });
+
+test("a password copied on the classic home page leaves the clipboard again, as the page promises", async ({ page, context }) => {
+  const faults = listen(page);
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, "/", "classic");
+  await page.getByRole("button", { name: "Copy this password", exact: true }).click();
+  await expect(page.getByText("The clipboard will be cleared in 30 seconds.")).toBeVisible();
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  expect((await clipboard()).length).toBeGreaterThan(8);
+  await expect.poll(clipboard, { timeout: 45_000 }).toMatch(/^ ?$/);
+  expect(faults).toEqual([]);
+});
