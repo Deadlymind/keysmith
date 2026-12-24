@@ -26,7 +26,7 @@ function useAway(target: RefObject<HTMLElement | null>, present = true): boolean
   const [away, setAway] = useState(false);
   useEffect(() => {
     if (!present || !target.current) return;
-    const watcher = new IntersectionObserver(([entry]) => setAway(!entry.isIntersecting), { rootMargin: "-40px 0px -110px" });
+    const watcher = new IntersectionObserver((entries) => setAway(!entries[entries.length - 1].isIntersecting), { rootMargin: "-40px 0px -110px" });
     watcher.observe(target.current);
     return () => watcher.disconnect();
   }, [target, present]);
